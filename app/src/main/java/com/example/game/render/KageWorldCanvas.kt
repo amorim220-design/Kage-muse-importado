@@ -465,7 +465,7 @@ private fun DrawScope.drawKage(
         if (p.flipTimer > 0f) {
             // Turns over once in the air after bouncing off an enemy
             val t = 1f - p.flipTimer / SwordCombatController.FLIP_SEC
-            pose.set(if (t < 0.12f) assets.kageAtk3[6] else assets.kageJump[2], 48f + 312f * t * (2f - t), spin = true)
+            pose.set(assets.kageAtk3[6], 48f + 312f * t * (2f - t), spin = true)
         } else pose.set(selectKageSprite(p, assets))
     }
     val body = Bodies.kage(engine)
@@ -561,7 +561,7 @@ private fun DrawScope.drawKagePose(pose: KagePose, sx: Float, feetY: Float, ppu:
 /** Fading electric copies left behind by the strongest cuts. */
 private fun DrawScope.drawGhosts(fx: CombatFx, assets: KageAssetStore, toScreenX: (Float) -> Float, toScreenY: (Float) -> Float, ppu: Float) {
     for (g in fx.ghosts) {
-        if (!ghostPose.setAttack(g.action, g.moveTime, assets)) ghostPose.set(if (g.action == KageAction.DASH) assets.kageDash[4] else assets.kageStance)
+        if (!ghostPose.setAttack(g.action, g.moveTime, assets)) ghostPose.set(if (g.action == KageAction.DASH) assets.kageDash[4] else assets.kageIdle[0])
         drawKagePose(ghostPose, toScreenX(g.x), toScreenY(g.y), ppu, g.right, 0.45f * (1f - g.age / g.duration), GHOST_TINT)
     }
 }
@@ -580,11 +580,15 @@ private const val HIT_TINT = 0x55FFFFFF
 
 private fun selectKageSprite(p: PlayerState, assets: KageAssetStore): ImageBitmap {
     return when (p.action) {
-        KageAction.IDLE -> {
-            if (p.outOfCombatTimer < 2.5f) assets.kageStance
-            else assets.kageIdle[((p.animTimer * 8f).toInt()) % assets.kageIdle.size]
+        // V01 novo: nunca a stance antiga (serrilhado branco) apos o golpe; idle novo sempre.
+        KageAction.IDLE -> assets.kageIdle[((p.animTimer * 8f).toInt()) % assets.kageIdle.size]
+        // Folha nova de "run" e caminhada: em velocidade baixa ela serve; na maxima,
+        // o ciclo de dash novo (inclinado) le como corrida de verdade.
+        KageAction.RUN -> if (kotlin.math.abs(p.vx) >= GameConstants.RUN_SPEED * 0.72f) {
+            assets.kageDash[((p.animTimer * 14f).toInt()) % assets.kageDash.size]
+        } else {
+            assets.kageRun[((p.animTimer * 14f).toInt()) % assets.kageRun.size]
         }
-        KageAction.RUN -> assets.kageRun[((p.animTimer * 14f).toInt()) % assets.kageRun.size]
         KageAction.JUMP_RISE -> if (p.vy > 7.0f) assets.kageJump[1] else assets.kageJump[2]
         KageAction.JUMP_APEX -> assets.kageJump[3]
         KageAction.JUMP_FALL -> assets.kageJump[4]
@@ -605,7 +609,7 @@ private fun selectKageSprite(p: PlayerState, assets: KageAssetStore): ImageBitma
         KageAction.HEAL -> assets.kageJump[0]
         KageAction.HURT -> assets.kageParry[0]
         KageAction.DEAD -> assets.kageJump[5]
-        else -> assets.kageStance          // sword moves have their own poses
+        else -> assets.kageIdle[0]          // sword moves have their own poses
     }
 }
 

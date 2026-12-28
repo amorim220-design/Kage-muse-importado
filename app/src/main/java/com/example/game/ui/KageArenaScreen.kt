@@ -182,7 +182,13 @@ fun KageArenaScreen(
         acao == "parry" || acao == "escudo" -> frames.parry[1]
         acao == "dash" -> frames.dash[((0.28f - acaoTempo) / 0.28f * frames.dash.size).toInt().coerceIn(0, frames.dash.size - 1)]
         py > 0.02f -> frames.jump[if (vy > 0.25f) 1 else if (vy > -0.25f) 3 else 4]
-        andando != 0 -> frames.run[((relogio * if (versao == 1) 14 else 10).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+        andando != 0 -> if (versao == 1) {
+            // Folha nova de run e caminhada; na arena o movimento e em velocidade cheia,
+            // entao o ciclo de dash novo le como corrida.
+            frames.dash[((relogio * 14).toInt() % frames.dash.size + frames.dash.size) % frames.dash.size]
+        } else {
+            frames.run[((relogio * 10).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+        }
         else -> frames.idle[((relogio * if (versao == 1) 8 else 3).toInt() % frames.idle.size + frames.idle.size) % frames.idle.size]
     }
     val frameInimigo = when {

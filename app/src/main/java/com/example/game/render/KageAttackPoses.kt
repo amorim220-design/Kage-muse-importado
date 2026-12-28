@@ -77,14 +77,14 @@ fun KagePose.setAttack(action: KageAction, t: Float, a: KageAssetStore): Boolean
         }
         KageAction.THUNDER_THRUST -> set(a.kageAtk1[5], if ((t / 0.05f).toInt() % 2 == 0) 5f else 9f, 0.18f)
         KageAction.THUNDER_FINISH -> when {
-            t < first - 0.02f -> set(a.kageParry[1], -4f)
+            t < first - 0.02f -> set(a.kageAtk2[2], -4f)
             t < first + 0.03f -> set(a.kageAtk2[5], 4f, 0.10f)
             t < move!!.hits[1] - 0.012f -> set(a.kageAtk2[5], -4f, mirror = true)
             else -> set(a.kageAtk3[9], 11f, 0.28f)
         }
         KageAction.LAUNCHER -> when {
             t < 0.030f -> set(a.kageAtk3[9], 7f)
-            else -> set(a.kageParry[2], -12f + 6f * (t / 0.36f), 0.05f)
+            else -> set(a.kageAtk3[9], -12f + 6f * (t / 0.36f), 0.05f)
         }
         KageAction.AIR_ATTACK_1 -> when {
             t < 0.030f -> set(a.kageAtk1[0], -8f, spin = true)
@@ -100,7 +100,7 @@ fun KagePose.setAttack(action: KageAction, t: Float, a: KageAssetStore): Boolean
             t < first - 0.012f -> set(a.kageAtk3[0], -20f, 0f, 0.10f, spin = true)
             else -> set(a.kageAtk3[6], 30f, 0.12f, spin = true)
         }
-        KageAction.AIR_CUT_UP -> if (t < 0.030f) set(a.kageAtk3[9], 4f, spin = true) else set(a.kageParry[2], -20f, 0.05f, spin = true)
+        KageAction.AIR_CUT_UP -> if (t < 0.030f) set(a.kageAtk3[9], 4f, spin = true) else set(a.kageAtk3[9], -20f, 0.05f, spin = true)
         KageAction.AIR_CUT_DOWN -> if (t < 0.030f) set(a.kageAtk3[0], -6f, spin = true) else set(a.kageAtk3[6], 48f, spin = true)
         KageAction.LOW_SWEEP -> set(a.kageDash[0], 0f, 0.10f, mirror = t in 0.05f..0.11f)
         KageAction.PLUNGE_FALL -> set(a.kageAtk3[6], 42f, spin = true)
@@ -108,7 +108,7 @@ fun KagePose.setAttack(action: KageAction, t: Float, a: KageAssetStore): Boolean
         KageAction.DASH_STRIKE -> if (t < 0.16f) set(a.kageAtk1[5], 8f, 0.12f) else set(a.kageAtk1[8], 5f, 0.08f)
         KageAction.PHANTOM_CUT -> if (t < GameConstants.PHANTOM_TRAVEL) set(a.kageDash[4]) else set(a.kageAtk1[8], 6f)
         KageAction.COUNTER_RIPOSTE -> when {
-            t < first - 0.012f -> set(a.kageParry[2], -5f)
+            t < first - 0.012f -> set(a.kageAtk2[2], -5f)
             t < 0.16f -> set(a.kageAtk1[5], 10f, 0.24f)
             else -> set(a.kageAtk3[9], 7f, 0.18f)
         }
