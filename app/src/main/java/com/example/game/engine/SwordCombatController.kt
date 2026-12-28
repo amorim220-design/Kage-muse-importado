@@ -89,7 +89,7 @@ object SwordCombatController {
         val p = engine.player
         val move = SwordMoves.of(action) ?: return false
         p.strikeQueue.take()
-        if (move.trailSize >= 1.2f || move.trail == TrailKind.THRUST) leaveGhost(engine)
+        leaveGhost(engine)
         p.action = action
         p.moveTime = 0f
         p.flipTimer = 0f

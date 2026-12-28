@@ -105,7 +105,16 @@ internal fun BodyMotion.driveKage(p: PlayerState, pose: KagePose, assets: KageAs
 
     bendGoal = when (p.action) {
         KageAction.IDLE -> 0.018f * sin(now * 2.1f)
-        KageAction.JUMP_RISE, KageAction.JUMP_APEX, KageAction.JUMP_FALL -> (-p.vx * 0.010f).coerceIn(-0.09f, 0.09f)
+        KageAction.RUN -> dir * 0.055f
+        KageAction.DASH -> dir * 0.13f
+        KageAction.JUMP_RISE, KageAction.JUMP_APEX, KageAction.JUMP_FALL -> (p.vx * 0.012f).coerceIn(-0.10f, 0.10f)
+        else -> if (sword != null) dir * 0.04f else 0f
+    }
+    // Rising stretches the body, falling and landing squash it: weight instead of paper
+    stretchGoal = when {
+        !p.onGround -> (p.vy * 0.011f).coerceIn(-0.10f, 0.12f)
+        p.action == KageAction.LAND || p.action == KageAction.PLUNGE_IMPACT -> -0.07f
+        sword != null -> 0.03f
         else -> 0f
     }
     val pace = when {
@@ -178,6 +187,7 @@ internal fun BodyMotion.driveEnemy(e: EnemyEntity, image: ImageBitmap, assets: K
         e.behavior == EnemyBehavior.IDLE || e.behavior == EnemyBehavior.RECOVER -> 0.025f * sin(now * 2f + e.id)
         else -> 0f
     }
+    stretchGoal = if (aloft) (e.vy * 0.010f).coerceIn(-0.09f, 0.10f) else 0f
     val pace = when {
         boss -> if (e.behavior == EnemyBehavior.ATTACK) 34f else 15f
         down -> 26f
@@ -261,7 +271,7 @@ internal fun DrawScope.drawBody(
     light.look(engine, at)
     light.shade(points, ppu, tall)
     val slope = (GameConstants.groundElevationAt(at - 0.45f) - GameConstants.groundElevationAt(at + 0.45f)) / 0.9f
-    light.fall(points, ppu, tall, drop, slope, body.angle, body.pivot, 0.62f * alpha)
+    light.fall(points, ppu, tall, drop, slope, body.angle, body.pivot, 0.42f * alpha)
     val canvas = drawContext.canvas
     canvas.save()
     canvas.translate(sx, feetY)
@@ -282,10 +292,16 @@ internal fun DrawScope.drawBody(
                 val dy = if (side == 1 || (burning && side == 0)) 0f else -w * 1.2f
                 c.save()
                 c.translate(dx, dy)
-                MeshCanvas.body(c, image, BodyMotion.COLS, BodyMotion.ROWS, points, alpha * fight * (if (burning) 0.75f else 0.54f), rim, 0f)
+                MeshCanvas.body(c, image, BodyMotion.COLS, BodyMotion.ROWS, points, alpha * fight * (if (burning) 0.34f else 0.40f), rim, 0f)
                 c.restore()
             }
         }
-        MeshCanvas.lit(c, image, BodyMotion.COLS, BodyMotion.ROWS, points, light.colors, alpha, tint, fight.coerceAtMost(1f))
+        val prev = body.prevSprite
+        if (prev != null && body.prevFade > 0.01f) {
+            MeshCanvas.lit(c, prev, BodyMotion.COLS, BodyMotion.ROWS, points, light.colors, alpha * body.prevFade * 0.80f, tint, fight.coerceAtMost(1f))
+            MeshCanvas.lit(c, image, BodyMotion.COLS, BodyMotion.ROWS, points, light.colors, alpha * (1f - body.prevFade * 0.45f), tint, fight.coerceAtMost(1f))
+        } else {
+            MeshCanvas.lit(c, image, BodyMotion.COLS, BodyMotion.ROWS, points, light.colors, alpha, tint, fight.coerceAtMost(1f))
+        }
     }
 }

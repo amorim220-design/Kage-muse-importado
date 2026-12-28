@@ -455,7 +455,7 @@ private fun DrawScope.drawKage(
 
     // Where the feet touch: small and soft, along the slope. The body lays its own shadow besides
     val altitude = (p.y - GameConstants.groundElevationAt(p.x)).coerceAtLeast(0f)
-    contactShadow(assets.vfx.soft, sx, groundY, p.x, ppu, 1.15f * (1f - altitude * 0.22f).coerceIn(0.35f, 1f), 0.62f * (1f - altitude * 0.30f).coerceIn(0.25f, 1f))
+    contactShadow(assets.vfx.soft, sx, groundY, p.x, ppu, 1.35f * (1f - altitude * 0.22f).coerceIn(0.35f, 1f), 0.46f * (1f - altitude * 0.30f).coerceIn(0.25f, 1f))
 
     // A breath of light behind Kage keeps the figure readable on a small screen
     softLight(assets.vfx.soft, sx, feetY - ppu * 0.95f, ppu * 2.9f, ppu * 2.9f, 0.10f + 0.06f * Bodies.fight, HALO_KAGE, BlendMode.SrcOver)
@@ -624,7 +624,7 @@ private fun DrawScope.drawEnemy(
     val deadAlpha = if (e.behavior == EnemyBehavior.DEAD) (1f - e.deathTimer / 3.5f).coerceIn(0f, 1f) else 1f
 
     val groundY = toScreenY(GameConstants.groundElevationAt(e.x))
-    contactShadow(assets.vfx.soft, sx, groundY, e.x, ppu, shadowW, 0.62f * deadAlpha * (1f - (groundY - feetY) / ppu * 0.30f).coerceIn(0.25f, 1f))
+    contactShadow(assets.vfx.soft, sx, groundY, e.x, ppu, shadowW * 1.18f, 0.46f * deadAlpha * (1f - (groundY - feetY) / ppu * 0.30f).coerceIn(0.25f, 1f))
 
     // Subtle enemy silhouette backlight so dark enemies stand out cleanly from the village ruins
     val warning = e.behavior == EnemyBehavior.TELEGRAPH
@@ -635,7 +635,7 @@ private fun DrawScope.drawEnemy(
     }
     val haloAlpha = when (halo) {
         HALO_AMBER -> 0.55f
-        HALO_WARN -> 0.42f
+        HALO_WARN -> 0.22f
         else -> if (isBoss && e.bossPhase == 2) 0.34f else 0.10f
     }
     val haloW = ppu * (if (isBoss) 4.2f else 2.4f)
@@ -647,7 +647,7 @@ private fun DrawScope.drawEnemy(
     val shake = if (e.flinch > 0f) sin(worldTime * 160f) * (e.flinch / 0.20f).coerceAtMost(1f) * ppu * (if (isBoss) 0.02f else 0.04f) else 0f
     // Getting ready to strike, the whole edge of the body turns red hot
     val rim = if (warning) WARN_RIM else ENEMY_RIM
-    drawBody(body, engine, e.x, if (isBoss) 2.9f else GameConstants.KAGE_HEIGHT, sx + shake, feetY, groundY - feetY, ppu, deadAlpha, tint, rim, if (e.behavior == EnemyBehavior.DEAD) 0f else if (warning) 1.3f else Bodies.fight)
+    drawBody(body, engine, e.x, if (isBoss) 2.9f else GameConstants.KAGE_HEIGHT, sx + shake, feetY, groundY - feetY, ppu, deadAlpha, tint, rim, if (e.behavior == EnemyBehavior.DEAD) 0f else if (warning) 1.12f else Bodies.fight)
     warnings.note(e, sx + shake, feetY)
 
     // Floating compact HP bar for non-boss enemies when damaged

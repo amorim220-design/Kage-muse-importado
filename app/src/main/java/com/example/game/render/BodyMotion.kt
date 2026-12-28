@@ -49,6 +49,11 @@ class BodyShapes(private val byImage: IdentityHashMap<ImageBitmap, BodyShape>) {
 class BodyMotion {
     var sprite: ImageBitmap? = null
         private set
+    /** The drawing just left, fading out over the new one so frames melt instead of snapping. */
+    var prevSprite: ImageBitmap? = null
+        private set
+    var prevFade = 0f
+        private set
     private var shape: BodyShape? = null
     private var right = true
     private var unit = 0.01f
@@ -65,6 +70,7 @@ class BodyMotion {
     var bendGoal = 0f
     var stretch = 0f
     var stretchV = 0f
+    var stretchGoal = 0f
     var turn = 0f              // degrees, clockwise positive
     var turnV = 0f
     var turnGoal = 0f
@@ -93,7 +99,8 @@ class BodyMotion {
         sprite = null
         shape = null
         off.fill(0f); offV.fill(0f); wid.fill(0f); widV.fill(0f)
-        tall = 0f; tallV = 0f; bend = 0f; bendV = 0f; bendGoal = 0f; stretch = 0f; stretchV = 0f
+        tall = 0f; tallV = 0f; bend = 0f; bendV = 0f; bendGoal = 0f; stretch = 0f; stretchV = 0f; stretchGoal = 0f
+        prevSprite = null; prevFade = 0f
         turn = 0f; turnV = 0f; turnGoal = 0f; shiftX = 0f; shiftXV = 0f; liftY = 0f; liftYV = 0f; lastShift = 0f; lastLift = 0f
         tag = null; owner = null; pivot = 0f; spin = 0f; wasAloft = false; serial = 0; count = 0; clock = -1f
     }
@@ -127,6 +134,10 @@ class BodyMotion {
             if (abs(jump) > 1.5f) turn += jump
             shiftX += lastShift - shift * dir
             liftY += lastLift - lift
+        }
+        if (sprite != null && image !== sprite) {
+            prevSprite = sprite
+            prevFade = 1f
         }
         poseTurn = aim
         lastShift = shift * dir
@@ -170,13 +181,17 @@ class BodyMotion {
             liftY += liftYV * h
             bendV += ((bendGoal - bend) * bendPace * bendPace - bendV * 2f * bendDamp * bendPace) * h
             bend += bendV * h
-            stretchV += (-stretch * 520f - stretchV * 22f) * h
+            stretchV += ((stretchGoal - stretch) * 520f - stretchV * 22f) * h
             stretch += stretchV * h
             turnV += ((turnGoal - turn) * 420f - turnV * 30f) * h
             turn += turnV * h
             val drag = (-speedX * 0.022f).coerceIn(-0.20f, 0.20f)
             clothV += ((drag - cloth) * 180f - clothV * 11f) * h
             cloth += clothV * h
+        }
+        if (prevFade > 0f) {
+            prevFade = (prevFade - dt / 0.085f).coerceAtLeast(0f)
+            if (prevFade == 0f) prevSprite = null
         }
         bend = bend.coerceIn(-0.85f, 0.85f)
         stretch = stretch.coerceIn(-0.30f, 0.30f)

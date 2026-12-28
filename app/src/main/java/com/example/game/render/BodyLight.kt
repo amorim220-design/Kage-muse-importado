@@ -53,9 +53,16 @@ internal class BodyLight {
             val night = 0.60f + 0.22f * up - 0.07f * side
             val w = warm * (0.42f + 0.58f * side * warmSide).coerceAtLeast(0f) * (1.05f - 0.45f * up)
             val b = blue * (0.40f + 0.60f * side * blueSide).coerceAtLeast(0f) * (1f - 0.5f * abs(up - 0.62f))
-            val r = night * 0.90f * (1f - 0.12f * b) + 0.85f * w
-            val g = night * 0.96f + 0.38f * w + 0.13f * b
-            val l = night * 1.05f * (1f - 0.25f * w) + 0.26f * b
+            // Cold rim where the silhouette turns away, and ground mist swallowing the feet,
+            // so the body sits in the scene instead of on top of it
+            val rim = ((abs(side) - 0.70f) / 0.30f).coerceIn(0f, 1f) * (0.35f + 0.65f * up)
+            val fog = (1f - up) * (1f - up) * 0.38f
+            var r = night * 0.88f * (1f - 0.12f * b) + 0.95f * w + 0.05f * rim
+            var g = night * 0.95f + 0.42f * w + 0.13f * b + 0.10f * rim
+            var l = night * 1.08f * (1f - 0.25f * w) + 0.26f * b + 0.20f * rim
+            r = r * (1f - fog) + 0.14f * fog
+            g = g * (1f - fog) + 0.18f * fog
+            l = l * (1f - fog) + 0.26f * fog
             colors[i] = OPAQUE or (level(r) shl 16) or (level(g) shl 8) or level(l)
         }
     }
