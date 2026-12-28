@@ -116,32 +116,33 @@ class KageAssetStore(
             fun c(name: String) = decodeAsset(context, "cena/$name.webp")
             val drawings = HashMap<String, ImageBitmap>()
             fun s(name: String) = decodeAsset(context, "sprites/$name").also { drawings[name.removeSuffix(".png")] = it }
-            // V01 novo (folhas separadas): idle 8, run 12, dash 9, atk1/2 11, atk3 12, celula 512x432.
-            // V02/V03 seguem no formato antigo (36 quadros 260x210). Pulo/aparo/stance: antigos nas tres.
-            fun frames(prefixo: String, novo: Boolean): KageFrames {
+            // Formatos: 1 = V01 folhas separadas 512x432; 2 = antigo 260x210;
+            // 3 = V03 eletrico (video) 640x360: idle 6, run 11, jump 6, dash 8,
+            // atk1 9, atk2 10, atk3 8, parry 7, sem stance (usa idle[0]).
+            fun frames(prefixo: String, formato: Int): KageFrames {
                 fun f(nome: String) = decodeAsset(context, "sprites/$prefixo$nome")
-                // So os desenhos antigos entram no medidas.txt; os novos tem forma propria abaixo
                 fun antiga(nome: String) = f(nome).also { if (prefixo.isEmpty()) drawings[nome.removeSuffix(".png")] = it }
+                val idle = (0 until when (formato) { 1 -> 8; 3 -> 6; else -> 4 }).map { f("kage_idle_$it.png") }
                 return KageFrames(
-                    idle = (0 until if (novo) 8 else 4).map { f("kage_idle_$it.png") },
-                    run = (0 until if (novo) 12 else 8).map { f("kage_run_$it.png") },
-                    jump = (0..5).map { antiga("kage_jump_$it.png") },
-                    atk1 = (0 until if (novo) 11 else 4).map { f("kage_atk1_$it.png") },
-                    atk2 = (0 until if (novo) 11 else 4).map { f("kage_atk2_$it.png") },
-                    atk3 = (0 until if (novo) 12 else 4).map { f("kage_atk3_$it.png") },
-                    parry = (0..2).map { antiga("kage_parry_$it.png") },
-                    dash = (0 until if (novo) 9 else 2).map { f("kage_dash_$it.png") },
-                    stance = antiga("kage_stance.png")
+                    idle = idle,
+                    run = (0 until when (formato) { 1 -> 12; 3 -> 11; else -> 8 }).map { f("kage_run_$it.png") },
+                    jump = (0..5).map { if (formato == 3) f("kage_jump_$it.png") else antiga("kage_jump_$it.png") },
+                    atk1 = (0 until when (formato) { 1 -> 11; 3 -> 9; else -> 4 }).map { f("kage_atk1_$it.png") },
+                    atk2 = (0 until when (formato) { 1 -> 11; 3 -> 10; else -> 4 }).map { f("kage_atk2_$it.png") },
+                    atk3 = (0 until when (formato) { 1 -> 12; 3 -> 8; else -> 4 }).map { f("kage_atk3_$it.png") },
+                    parry = (0 until if (formato == 3) 7 else 3).map { if (formato == 3) f("kage_parry_$it.png") else antiga("kage_parry_$it.png") },
+                    dash = (0 until when (formato) { 1 -> 9; 3 -> 8; else -> 2 }).map { f("kage_dash_$it.png") },
+                    stance = if (formato == 3) idle[0] else antiga("kage_stance.png")
                 )
             }
-            fun framesOpcionais(prefixo: String): KageFrames? = try {
-                frames(prefixo, novo = false)
+            fun framesOpcionais(prefixo: String, formato: Int): KageFrames? = try {
+                frames(prefixo, formato)
             } catch (e: Exception) {
                 null
             }
-            val framesV01 = frames("", novo = true)
-            val framesV02 = framesOpcionais("v02/")
-            val framesV03 = framesOpcionais("v03/")
+            val framesV01 = frames("", formato = 1)
+            val framesV02 = framesOpcionais("v02/", formato = 2)
+            val framesV03 = framesOpcionais("v03/", formato = 3)
             val capaMenu = try {
                 decodeAsset(context, "menu/capa_kage.jpg")
             } catch (e: Exception) {
@@ -239,6 +240,16 @@ class KageAssetStore(
                     for (lista in listOf(framesV01.idle, framesV01.run, framesV01.dash,
                         framesV01.atk1, framesV01.atk2, framesV01.atk3)) {
                         for (img in lista) shapes.register(img, formaNova)
+                    }
+                    // Celula eletrica do V03: 640x360, medido no idle: topo 24, pes 347,
+                    // centro do corpo ~272 (bbox 156..389), altura do personagem ~323
+                    if (framesV03 != null) {
+                        val formaV03 = BodyShape(640, 360, 347f, 24f,
+                            FloatArray(BodyShapes.BANDS) { 272f }, FloatArray(BodyShapes.BANDS) { 90f }, pivotX = 272f)
+                        for (lista in listOf(framesV03.idle, framesV03.run, framesV03.jump, framesV03.dash,
+                            framesV03.atk1, framesV03.atk2, framesV03.atk3, framesV03.parry)) {
+                            for (img in lista) shapes.register(img, formaV03)
+                        }
                     }
                 }
             )

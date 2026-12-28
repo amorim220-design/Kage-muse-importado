@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,7 +85,8 @@ fun KageArenaScreen(
     var py by remember { mutableFloatStateOf(0f) } // altura acima do chao, fracao
     var vy by remember { mutableFloatStateOf(0f) }
     var olhandoDireita by remember { mutableStateOf(true) }
-    var andando by remember { mutableIntStateOf(0) } // -1, 0, 1
+    var andando by remember { mutableIntStateOf(0) } // -1, 0, 1 (derivado do analogico)
+    var eixoAnalogico by remember { mutableFloatStateOf(0f) } // -1..1, intensidade proporcional
     var acao by remember { mutableStateOf("idle") }
     var acaoTempo by remember { mutableFloatStateOf(0f) }
     var golpe by remember { mutableIntStateOf(1) }
@@ -120,9 +122,10 @@ fun KageArenaScreen(
                 }
                 if (acao == "dash") {
                     px += (if (olhandoDireita) 1f else -1f) * velocidade * dt
-                } else if (andando != 0 && acaoTempo <= 0f) {
-                    px += andando * velocidade * dt
-                    olhandoDireita = andando > 0
+                } else if (eixoAnalogico != 0f && acaoTempo <= 0f) {
+                    // Analogico proporcional: empurrado pouco = caminhada, ate o fim = corrida
+                    px += eixoAnalogico * velocidade * dt
+                    olhandoDireita = eixoAnalogico > 0
                 }
                 px = px.coerceIn(0.05f, 0.95f)
 
@@ -179,17 +182,23 @@ fun KageArenaScreen(
             val passo = ((duracaoAtaque - acaoTempo) / duracaoAtaque * lista.size).toInt().coerceIn(0, lista.size - 1)
             lista[passo]
         }
-        acao == "parry" || acao == "escudo" -> frames.parry[1]
+        acao == "parry" || acao == "escudo" -> frames.parry[
+            ((0.5f - acaoTempo) / 0.5f * frames.parry.size).toInt().coerceIn(0, frames.parry.size - 1)]
         acao == "dash" -> frames.dash[((0.28f - acaoTempo) / 0.28f * frames.dash.size).toInt().coerceIn(0, frames.dash.size - 1)]
         py > 0.02f -> frames.jump[if (vy > 0.25f) 1 else if (vy > -0.25f) 3 else 4]
-        andando != 0 -> if (versao == 1) {
-            // Folha nova de run e caminhada; na arena o movimento e em velocidade cheia,
-            // entao o ciclo de dash novo le como corrida.
-            frames.dash[((relogio * 14).toInt() % frames.dash.size + frames.dash.size) % frames.dash.size]
-        } else {
-            frames.run[((relogio * 10).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+        eixoAnalogico != 0f -> {
+            val intensidade = abs(eixoAnalogico)
+            when {
+                // V03 eletrico: folha de corrida propria, fps proporcional a intensidade
+                versao == 3 -> frames.run[((relogio * (8f + 8f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+                // V01: folha de run e caminhada; empurrado ate o fim, ciclo de dash le como corrida
+                versao == 1 && intensidade >= 0.72f ->
+                    frames.dash[((relogio * 14).toInt() % frames.dash.size + frames.dash.size) % frames.dash.size]
+                versao == 1 -> frames.run[((relogio * (6f + 6f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+                else -> frames.run[((relogio * (6f + 6f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+            }
         }
-        else -> frames.idle[((relogio * if (versao == 1) 8 else 3).toInt() % frames.idle.size + frames.idle.size) % frames.idle.size]
+        else -> frames.idle[((relogio * when (versao) { 3 -> 12; 1 -> 8; else -> 3 }).toInt() % frames.idle.size + frames.idle.size) % frames.idle.size]
     }
     val frameInimigo = when {
         vidaInimigo <= 0f -> assets.b01Dead
@@ -206,13 +215,19 @@ fun KageArenaScreen(
         val altura = maxHeight
         val chaoY = altura * 0.78f
         val alturaJogador = altura * 0.46f
-        // Celula nova do V01 (512x432, personagem 296px, pivo 227,418) x canvas antigo
-        // (260x210, personagem 174px): mesma altura do personagem e mesma linha dos pes
-        val novo = frameJogador.width >= 512
-        val alturaImagem = if (novo) alturaJogador * (432f / 296f) / (210f / 174f) else alturaJogador
+        // Geometria por formato, mesma altura do personagem e mesma linha dos pes:
+        // antigo 260x210 (personagem 174px), V01 512x432 (296px, pivo 227,418),
+        // V03 eletrico 640x360 (personagem ~323px, pivo medido 272,347)
+        val eletrico = frameJogador.width >= 640
+        val novo = !eletrico && frameJogador.width >= 512
+        val alturaImagem = when {
+            eletrico -> alturaJogador * (360f / 323f) / (210f / 174f)
+            novo -> alturaJogador * (432f / 296f) / (210f / 174f)
+            else -> alturaJogador
+        }
         val larguraJogador = alturaImagem * (frameJogador.width.toFloat() / frameJogador.height.toFloat())
-        val pivoX = if (novo) 227f / 512f else 0.5f
-        val pivoY = if (novo) 418f / 432f else 202f / 210f
+        val pivoX = when { eletrico -> 272f / 640f; novo -> 227f / 512f; else -> 0.5f }
+        val pivoY = when { eletrico -> 347f / 360f; novo -> 418f / 432f; else -> 202f / 210f }
         val alturaInimigo = altura * 0.52f
         val larguraInimigo = alturaInimigo * (360f / 340f)
 
@@ -267,9 +282,8 @@ fun KageArenaScreen(
                 .size(width = larguraJogador, height = alturaImagem)
                 .graphicsLayer {
                         scaleX = if (olhandoDireita) 1f else -1f
-                        rotationZ = if (versao == 3 && acao == "atk") {
-                            ((duracaoAtaque - acaoTempo) / duracaoAtaque) * 360f
-                        } else 0f
+                        // Sem rotacao por codigo: os sprites eletricos do V03 ja giram no desenho
+                        rotationZ = 0f
                     }
         )
         Image(
@@ -418,19 +432,15 @@ fun KageArenaScreen(
         }
 
         // Controles
-        Row(
+        // Controle analogico (joystick virtual) a esquerda, no lugar das setas
+        AnalogicoArena(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            BotaoSegurar("<", "arena_esquerda") { pressionado ->
-                andando = if (pressionado) -1 else if (andando == -1) 0 else andando
-            }
-            BotaoSegurar(">", "arena_direita") { pressionado ->
-                andando = if (pressionado) 1 else if (andando == 1) 0 else andando
-            }
+                .padding(18.dp)
+        ) { eixo ->
+            eixoAnalogico = eixo
+            andando = when { eixo > 0.12f -> 1; eixo < -0.12f -> -1; else -> 0 }
         }
         Row(
             modifier = Modifier
@@ -486,29 +496,6 @@ fun KageArenaScreen(
 }
 
 @Composable
-private fun BotaoSegurar(rotulo: String, tag: String, aoMudar: (Boolean) -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(64.dp)
-            .background(KageGraphite.copy(alpha = 0.80f), RoundedCornerShape(32.dp))
-            .border(1.5.dp, KageCopper, RoundedCornerShape(32.dp))
-            .testTag(tag)
-            .pointerInput(tag) {
-                detectTapGestures(
-                    onPress = {
-                        aoMudar(true)
-                        tryAwaitRelease()
-                        aoMudar(false)
-                    }
-                )
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(rotulo, style = MaterialTheme.typography.headlineMedium.copy(color = KageAshText))
-    }
-}
-
-@Composable
 private fun BotaoToque(rotulo: String, tag: String, acao: () -> Unit) {
     OutlinedButton(
         onClick = acao,
@@ -521,5 +508,56 @@ private fun BotaoToque(rotulo: String, tag: String, acao: () -> Unit) {
         modifier = Modifier.testTag(tag).height(52.dp)
     ) {
         Text(rotulo, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/**
+ * Joystick analogico da arena: base fixa a esquerda, manete segue o dedo na
+ * horizontal com intensidade proporcional (-1..1) e zona morta de 0,12.
+ * Soltar volta ao centro e zera o eixo.
+ */
+@Composable
+private fun AnalogicoArena(modifier: Modifier = Modifier, aoMudar: (Float) -> Unit) {
+    var deslocamento by remember { mutableFloatStateOf(0f) } // -1..1
+    Box(
+        modifier = modifier
+            .size(132.dp)
+            .background(KageGraphite.copy(alpha = 0.55f), RoundedCornerShape(66.dp))
+            .border(1.5.dp, KageCopper.copy(alpha = 0.8f), RoundedCornerShape(66.dp))
+            .testTag("arena_analogico")
+            .pointerInput(Unit) {
+                val raio = size.width / 2f
+                detectDragGestures(
+                    onDragStart = { toque ->
+                        val eixo = ((toque.x - raio) / raio).coerceIn(-1f, 1f)
+                        deslocamento = eixo
+                        aoMudar(if (abs(eixo) < 0.12f) 0f else eixo)
+                    },
+                    onDragEnd = { deslocamento = 0f; aoMudar(0f) },
+                    onDragCancel = { deslocamento = 0f; aoMudar(0f) }
+                ) { mudanca, _ ->
+                    mudanca.consume()
+                    val eixo = ((mudanca.position.x - raio) / raio).coerceIn(-1f, 1f)
+                    deslocamento = eixo
+                    aoMudar(if (abs(eixo) < 0.12f) 0f else eixo)
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        // Trilho horizontal
+        Box(
+            Modifier
+                .fillMaxWidth(0.78f)
+                .height(4.dp)
+                .background(KageCopper.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
+        )
+        // Manete
+        Box(
+            Modifier
+                .offset(x = (deslocamento * 40).dp)
+                .size(52.dp)
+                .background(KageIndigo.copy(alpha = 0.85f), RoundedCornerShape(26.dp))
+                .border(2.dp, KageElectricCyan.copy(alpha = 0.85f), RoundedCornerShape(26.dp))
+        )
     }
 }
