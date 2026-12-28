@@ -113,7 +113,7 @@ fun KageTitleScreen(
                     style = MaterialTheme.typography.headlineMedium.copy(color = KageElectricCyan, letterSpacing = 4.sp)
                 )
 
-                Box(Modifier.width(72.dp).height(3.dp).background(KageElectricCyan, RoundedCornerShape(2.dp)))
+                Box(Modifier.width(96.dp).height(4.dp).background(Color(0xFFB02030), RoundedCornerShape(2.dp))) // o vermelho do lenço do novo Kage
                 Text(
                     text = "A aldeia dorme. O trovão acordou.",
                     style = MaterialTheme.typography.bodyLarge.copy(color = KageAshText.copy(alpha = 0.92f)),
