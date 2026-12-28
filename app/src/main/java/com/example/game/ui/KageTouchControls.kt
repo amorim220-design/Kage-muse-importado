@@ -49,6 +49,7 @@ fun KageTouchControls(
     engine: KageGameEngine,
     hud: HudSnapshot,
     useStick: Boolean,
+    layout: ControlLayoutSetting? = null,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
@@ -103,15 +104,16 @@ fun KageTouchControls(
 
         // RIGHT: the sword under the thumb and its arc. LEFT: guard, flask and lightning over the stick or the arrows
         for (button in ActionButton.entries) {
-            val size = (button.size * scale).dp
-            val touch = (button.touch * scale).dp
+            val own = layout?.scale(button) ?: 1f
+            val size = (button.size * scale * own).dp
+            val touch = (button.touch * scale * own).dp
             ActionPad(
                 button, engine, hud, size, touch,
                 Modifier
                     .align(if (button.left) Alignment.BottomStart else Alignment.BottomEnd)
                     .offset(
-                        x = if (button.left) (button.fromSide * scale).dp - touch / 2 else touch / 2 - (button.fromSide * scale).dp,
-                        y = touch / 2 - (button.fromBottom(useStick) * scale).dp
+                        x = (if (button.left) (button.fromSide * scale).dp - touch / 2 else touch / 2 - (button.fromSide * scale).dp) + (layout?.dx(button) ?: 0f).dp,
+                        y = touch / 2 - (button.fromBottom(useStick) * scale).dp + (layout?.dy(button) ?: 0f).dp
                     )
             )
         }
