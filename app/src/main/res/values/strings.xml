@@ -3,8 +3,8 @@
     <string name="game_title">KAGE</string>
     <string name="game_subtitle">O ÚLTIMO TROVÃO</string>
     <string name="stage_f01_title">F01 — Aldeia sem Amanhecer</string>
-    <string name="menu_play">JOGAR PROTÓTIPO F01</string>
-    <string name="menu_controls">CONTROLES &amp; DICAS</string>
+    <string name="menu_play">JOGAR</string>
+    <string name="menu_controls">CONTROLES</string>
     <string name="menu_zone_select">IR PARA ZONA</string>
     <string name="menu_continue">CONTINUAR</string>
     <string name="menu_restart_checkpoint">RECOMEÇAR DO CHECKPOINT</string>

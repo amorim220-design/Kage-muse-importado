@@ -106,17 +106,18 @@ fun KageTitleScreen(
 
                 Text(
                     text = stringResource(R.string.game_title),
-                    style = MaterialTheme.typography.displayLarge.copy(color = KageAshText)
+                    style = MaterialTheme.typography.displayLarge.copy(color = KageAshText, fontSize = 76.sp, letterSpacing = 6.sp)
                 )
                 Text(
                     text = stringResource(R.string.game_subtitle),
-                    style = MaterialTheme.typography.headlineMedium.copy(color = KageElectricCyan)
+                    style = MaterialTheme.typography.headlineMedium.copy(color = KageElectricCyan, letterSpacing = 4.sp)
                 )
 
+                Box(Modifier.width(72.dp).height(3.dp).background(KageElectricCyan, RoundedCornerShape(2.dp)))
                 Text(
-                    text = "Protótipo jogável M1/M2 · 6 camadas em paralaxe · Kage, E01, E02 e Chefe B01 · Toque e Teclado.",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = KageMutedText),
-                    maxLines = 2
+                    text = "A aldeia dorme. O trovão acordou.",
+                    style = MaterialTheme.typography.bodyLarge.copy(color = KageAshText.copy(alpha = 0.92f)),
+                    maxLines = 1, softWrap = false
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -134,14 +135,14 @@ fun KageTitleScreen(
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .testTag("title_play_button")
-                            .height(48.dp)
+                            .height(52.dp).widthIn(min = 150.dp)
                             .border(1.5.dp, KageAmber, RoundedCornerShape(8.dp))
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.menu_play),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false
                         )
                     }
 
@@ -158,7 +159,7 @@ fun KageTitleScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.menu_controls),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false
                         )
                     }
                 }
@@ -173,13 +174,17 @@ fun KageTitleScreen(
                     text = stringResource(R.string.menu_zone_select),
                     style = MaterialTheme.typography.labelSmall.copy(color = KageAmber)
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(ZoneId.entries) { zone ->
-                        ZoneCard(
-                            zone = zone,
-                            artwork = assets.zoneArt[zone.index],
-                            onClick = { starting = zone }
-                        )
+                for (row in ZoneId.entries.chunked(2)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (zone in row) {
+                            Box(Modifier.weight(1f)) {
+                                ZoneCard(
+                                    zone = zone,
+                                    artwork = assets.zoneArt[zone.index],
+                                    onClick = { starting = zone }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -204,8 +209,8 @@ private fun ZoneCard(
         color = KageGraphite.copy(alpha = 0.92f),
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier
-            .width(158.dp)
-            .height(142.dp)
+            .fillMaxWidth()
+            .height(118.dp)
             .testTag("zone_card_${zone.code}")
             .border(1.5.dp, KageCopper, RoundedCornerShape(10.dp))
             .clickable { onClick() }
@@ -217,7 +222,7 @@ private fun ZoneCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(88.dp)
+                    .height(70.dp)
             )
             Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                 Text(
@@ -227,7 +232,7 @@ private fun ZoneCard(
                 Text(
                     text = zone.displayName,
                     style = MaterialTheme.typography.bodyMedium.copy(color = KageAshText, fontSize = 12.sp),
-                    maxLines = 1
+                    maxLines = 1, softWrap = false
                 )
             }
         }
