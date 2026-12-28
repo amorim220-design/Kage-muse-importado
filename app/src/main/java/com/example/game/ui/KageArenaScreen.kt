@@ -1,0 +1,442 @@
+package com.example.game.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.game.assets.KageAssetStore
+import com.example.game.assets.KageFrames
+import com.example.ui.theme.*
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+/**
+ * Arena de teste simples para avaliar o personagem (V01/V02/V03) contra o B01.
+ * Nao e uma fase: chao plano, um inimigo de treino e todos os movimentos.
+ * V02/V03 usam os frames V01 com brilho/poder proprios ate os sprites
+ * dedicados (assets/sprites/v02 e v03) subirem; o rotulo avisa na tela.
+ */
+@Composable
+fun KageArenaScreen(
+    assets: KageAssetStore,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var versao by remember { mutableIntStateOf(1) }
+    val frames: KageFrames = when (versao) {
+        2 -> assets.kageFramesV02
+        3 -> assets.kageFramesV03
+        else -> assets.kageFramesV01
+    }
+    val spritesProprios = when (versao) {
+        2 -> assets.kageV02TemSpritesProprios
+        3 -> assets.kageV03TemSpritesProprios
+        else -> true
+    }
+    val corBrilho = when (versao) {
+        3 -> KageElectricCyan
+        2 -> Color(0xFF7FD8E8)
+        else -> Color.Transparent
+    }
+    val forcaBrilho = when (versao) {
+        3 -> 0.55f
+        2 -> 0.28f
+        else -> 0f
+    }
+
+    // Estado do jogador (posicoes em fracao da largura, chao em fracao da altura)
+    var px by remember { mutableFloatStateOf(0.25f) }
+    var py by remember { mutableFloatStateOf(0f) } // altura acima do chao, fracao
+    var vy by remember { mutableFloatStateOf(0f) }
+    var olhandoDireita by remember { mutableStateOf(true) }
+    var andando by remember { mutableIntStateOf(0) } // -1, 0, 1
+    var acao by remember { mutableStateOf("idle") }
+    var acaoTempo by remember { mutableFloatStateOf(0f) }
+    var golpe by remember { mutableIntStateOf(1) }
+    var vidaJogador by remember { mutableFloatStateOf(1f) }
+    var poderTempo by remember { mutableFloatStateOf(0f) }
+
+    // Inimigo de treino (B01)
+    var ex by remember { mutableFloatStateOf(0.72f) }
+    var vidaInimigo by remember { mutableFloatStateOf(1f) }
+    var inimigoTempo by remember { mutableFloatStateOf(0f) }
+    var inimigoAtacando by remember { mutableStateOf(false) }
+    var relogio by remember { mutableFloatStateOf(0f) }
+
+    fun iniciarAcao(nome: String, duracao: Float) {
+        acao = nome
+        acaoTempo = duracao
+    }
+
+    LaunchedEffect(Unit) {
+        var ultimo = 0L
+        while (true) {
+            withFrameNanos { agora ->
+                if (ultimo == 0L) ultimo = agora
+                val dt = ((agora - ultimo) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                ultimo = agora
+                relogio += dt
+                if (poderTempo > 0f) poderTempo -= dt
+
+                // Movimento horizontal
+                val velocidade = when (acao) {
+                    "dash" -> 0.85f
+                    else -> 0.30f
+                }
+                if (acao == "dash") {
+                    px += (if (olhandoDireita) 1f else -1f) * velocidade * dt
+                } else if (andando != 0 && acaoTempo <= 0f) {
+                    px += andando * velocidade * dt
+                    olhandoDireita = andando > 0
+                }
+                px = px.coerceIn(0.05f, 0.95f)
+
+                // Pulo / gravidade
+                if (py > 0f || vy > 0f) {
+                    vy -= 2.6f * dt
+                    py = max(0f, py + vy * dt)
+                    if (py == 0f) vy = 0f
+                }
+
+                // Fim das acoes temporizadas
+                if (acaoTempo > 0f) {
+                    acaoTempo -= dt
+                    if (acaoTempo <= 0f) acao = "idle"
+                }
+
+                // Inimigo: aproxima, ataca de perto, recebe golpe
+                inimigoTempo -= dt
+                val distancia = ex - px
+                if (vidaInimigo > 0f) {
+                    if (abs(distancia) > 0.16f) {
+                        ex -= (if (distancia > 0) 1f else -1f) * 0.055f * dt
+                        inimigoAtacando = false
+                    } else if (inimigoTempo <= 0f) {
+                        inimigoAtacando = true
+                        inimigoTempo = 1.6f
+                        if (acao != "parry" && acao != "dash") {
+                            vidaJogador = max(0f, vidaJogador - 0.08f)
+                        }
+                    } else if (inimigoTempo < 1.1f) {
+                        inimigoAtacando = false
+                    }
+                }
+            }
+        }
+    }
+
+    val frameJogador = when {
+        acao == "atk" -> {
+            val lista = when (golpe) {
+                2 -> frames.atk2
+                3 -> frames.atk3
+                else -> frames.atk1
+            }
+            val passo = ((0.42f - acaoTempo) / 0.42f * 4).toInt().coerceIn(0, 3)
+            lista[passo]
+        }
+        acao == "parry" -> frames.parry[((0.5f - acaoTempo) / 0.5f * 3).toInt().coerceIn(0, 2)]
+        acao == "dash" -> frames.dash[if (acaoTempo > 0.14f) 0 else 1]
+        py > 0.02f -> frames.jump[if (vy > 0.25f) 1 else if (vy > -0.25f) 3 else 4]
+        andando != 0 -> frames.run[((relogio * 10).toInt() % 8 + 8) % 8]
+        else -> frames.idle[((relogio * 3).toInt() % 4 + 4) % 4]
+    }
+    val frameInimigo = when {
+        vidaInimigo <= 0f -> assets.b01Dead
+        inimigoAtacando -> assets.b01P1Swipe
+        else -> assets.b01P1Walk
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(KageGraphiteDeep)
+    ) {
+        val largura = maxWidth
+        val altura = maxHeight
+        val chaoY = altura * 0.78f
+        val alturaJogador = altura * 0.46f
+        val larguraJogador = alturaJogador * (260f / 210f)
+        val alturaInimigo = altura * 0.52f
+        val larguraInimigo = alturaInimigo * (360f / 340f)
+
+        Image(
+            bitmap = assets.zoneArt[3],
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(KageGraphiteDeep.copy(alpha = 0.45f))
+        )
+        // Chao da arena
+        Box(
+            modifier = Modifier
+                .offset(y = chaoY)
+                .fillMaxWidth()
+                .height(altura - chaoY)
+                .background(KageGraphite.copy(alpha = 0.85f))
+        )
+
+        // Brilho da versao atras do jogador
+        if (forcaBrilho > 0f) {
+            Box(
+                modifier = Modifier
+                    .offset(
+                        x = largura * px - alturaJogador * 0.55f,
+                        y = chaoY - alturaJogador - altura * py - alturaJogador * 0.12f
+                    )
+                    .size(alturaJogador * 1.1f)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                corBrilho.copy(alpha = forcaBrilho),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+        }
+
+        Image(
+            bitmap = frameJogador,
+            contentDescription = null,
+            modifier = Modifier
+                .offset(
+                    x = largura * px - larguraJogador / 2,
+                    y = chaoY - alturaJogador - altura * py
+                )
+                .size(width = larguraJogador, height = alturaJogador)
+                .graphicsLayer { scaleX = if (olhandoDireita) 1f else -1f }
+        )
+        Image(
+            bitmap = frameInimigo,
+            contentDescription = null,
+            modifier = Modifier
+                .offset(x = largura * ex - larguraInimigo / 2, y = chaoY - alturaInimigo)
+                .size(width = larguraInimigo, height = alturaInimigo)
+                .graphicsLayer { scaleX = if (ex > px) -1f else 1f }
+        )
+
+        // Raios do poder (V02 discreto, V03 tempestade, V01 quase nada)
+        if (poderTempo > 0f && versao > 1) {
+            val qtd = if (versao == 3) 9 else 3
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val rnd = Random((relogio * 24).toInt())
+                val centro = Offset(size.width * px, size.height * 0.78f - alturaJogador.toPx() * 0.55f - size.height * py)
+                repeat(qtd) {
+                    var ponto = centro
+                    repeat(4) {
+                        val proximo = Offset(
+                            ponto.x + (rnd.nextFloat() - 0.5f) * size.width * 0.16f,
+                            ponto.y + (rnd.nextFloat() - 0.5f) * size.height * 0.20f
+                        )
+                        drawLine(corBrilho, ponto, proximo, strokeWidth = if (versao == 3) 3.5f else 2f)
+                        ponto = proximo
+                    }
+                }
+            }
+        }
+
+        // Topo: versao, vidas, sair
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "ARENA DE TESTE",
+                style = MaterialTheme.typography.labelSmall.copy(color = KageAmber)
+            )
+            listOf(1, 2, 3).forEach { v ->
+                val nome = when (v) {
+                    1 -> "V01 SOBREVIVENTE"
+                    2 -> "V02 ELITE"
+                    else -> "V03 TEMPESTADE"
+                }
+                if (v == versao) {
+                    Button(
+                        onClick = { versao = v },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = KageCopper,
+                            contentColor = KageGraphiteDeep
+                        ),
+                        modifier = Modifier.testTag("arena_versao_$v").height(40.dp)
+                    ) { Text(nome, style = MaterialTheme.typography.labelSmall) }
+                } else {
+                    OutlinedButton(
+                        onClick = { versao = v },
+                        modifier = Modifier.testTag("arena_versao_$v").height(40.dp)
+                    ) { Text(nome, style = MaterialTheme.typography.labelSmall.copy(color = KageAshText)) }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Column(modifier = Modifier.width(150.dp)) {
+                Text("KAGE", style = MaterialTheme.typography.labelSmall.copy(color = KageAshText))
+                Box(
+                    Modifier.fillMaxWidth().height(8.dp)
+                        .background(KageGraphite)
+                        .border(1.dp, KageCopper)
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(vidaJogador).height(8.dp)
+                            .background(KageElectricCyan)
+                    )
+                }
+                Text("B01 TREINO", style = MaterialTheme.typography.labelSmall.copy(color = KageAshText))
+                Box(
+                    Modifier.fillMaxWidth().height(8.dp)
+                        .background(KageGraphite)
+                        .border(1.dp, KageCopper)
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(vidaInimigo).height(8.dp)
+                            .background(KageDangerRed)
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    vidaJogador = 1f
+                    vidaInimigo = 1f
+                    px = 0.25f
+                    ex = 0.72f
+                },
+                modifier = Modifier.height(40.dp)
+            ) { Text("RESET", style = MaterialTheme.typography.labelSmall.copy(color = KageAshText)) }
+            OutlinedButton(
+                onClick = onExit,
+                modifier = Modifier.testTag("arena_sair").height(40.dp)
+            ) { Text("SAIR", style = MaterialTheme.typography.labelSmall.copy(color = KageAshText)) }
+        }
+
+        if (!spritesProprios) {
+            Text(
+                text = "V0$versao: brilho e poder da versao; sprites proprios ainda nao subiram (mostrando V01)",
+                style = MaterialTheme.typography.labelSmall.copy(color = KageAmber),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 56.dp)
+                    .background(KageGraphiteDeep.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+
+        // Controles
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            BotaoSegurar("<", "arena_esquerda") { pressionado ->
+                andando = if (pressionado) -1 else if (andando == -1) 0 else andando
+            }
+            BotaoSegurar(">", "arena_direita") { pressionado ->
+                andando = if (pressionado) 1 else if (andando == 1) 0 else andando
+            }
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            BotaoToque("PULAR", "arena_pular") {
+                if (py == 0f) vy = 1.15f
+            }
+            BotaoToque("DASH", "arena_dash") { iniciarAcao("dash", 0.28f) }
+            BotaoToque("ATACAR", "arena_atacar") {
+                iniciarAcao("atk", 0.42f)
+                golpe = golpe % 3 + 1
+                val alcance = if (olhandoDireita) ex - px else px - ex
+                if (alcance in 0f..0.24f && vidaInimigo > 0f) {
+                    vidaInimigo = max(0f, vidaInimigo - if (versao == 3) 0.14f else 0.10f)
+                    ex = min(0.95f, max(0.05f, ex + if (olhandoDireita) 0.015f else -0.015f))
+                }
+            }
+            BotaoToque("PARRY", "arena_parry") { iniciarAcao("parry", 0.5f) }
+            BotaoToque("PODER", "arena_poder") {
+                poderTempo = if (versao == 3) 0.9f else 0.5f
+                val alcance = abs(ex - px)
+                if (alcance < 0.30f && vidaInimigo > 0f) {
+                    vidaInimigo = max(
+                        0f,
+                        vidaInimigo - when (versao) {
+                            3 -> 0.20f
+                            2 -> 0.12f
+                            else -> 0.04f
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotaoSegurar(rotulo: String, tag: String, aoMudar: (Boolean) -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(64.dp)
+            .background(KageGraphite.copy(alpha = 0.80f), RoundedCornerShape(32.dp))
+            .border(1.5.dp, KageCopper, RoundedCornerShape(32.dp))
+            .testTag(tag)
+            .pointerInput(tag) {
+                detectTapGestures(
+                    onPress = {
+                        aoMudar(true)
+                        tryAwaitRelease()
+                        aoMudar(false)
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(rotulo, style = MaterialTheme.typography.headlineMedium.copy(color = KageAshText))
+    }
+}
+
+@Composable
+private fun BotaoToque(rotulo: String, tag: String, acao: () -> Unit) {
+    OutlinedButton(
+        onClick = acao,
+        shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = KageGraphite.copy(alpha = 0.80f),
+            contentColor = KageAshText
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, KageElectricCyan.copy(alpha = 0.8f)),
+        modifier = Modifier.testTag(tag).height(52.dp)
+    ) {
+        Text(rotulo, style = MaterialTheme.typography.labelSmall)
+    }
+}

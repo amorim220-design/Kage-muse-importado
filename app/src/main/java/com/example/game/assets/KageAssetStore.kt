@@ -17,6 +17,18 @@ import kotlinx.coroutines.withContext
  * - 4 zone artworks (F01-Z01_A .. F01-Z04_A)
  * - 64 cut-out transparent poses for Kage, E01, E02, and B01
  */
+class KageFrames(
+    val idle: List<ImageBitmap>,
+    val run: List<ImageBitmap>,
+    val jump: List<ImageBitmap>,
+    val atk1: List<ImageBitmap>,
+    val atk2: List<ImageBitmap>,
+    val atk3: List<ImageBitmap>,
+    val parry: List<ImageBitmap>,
+    val dash: List<ImageBitmap>,
+    val stance: ImageBitmap
+)
+
 class KageAssetStore(
     val l00Sky: ImageBitmap,
     val l01Mountains: ImageBitmap,
@@ -27,6 +39,14 @@ class KageAssetStore(
     val l04Terrain: ImageBitmap,
     val l05Foreground: ImageBitmap,
     val zoneArt: List<ImageBitmap>,
+    // Capa oficial do menu (assets/menu/capa_kage.jpg); null enquanto o binario nao subir
+    val menuCover: ImageBitmap?,
+    // Frames do jogador por versao (V02/V03 caem para V01 ate os sprites proprios subirem)
+    val kageFramesV01: KageFrames,
+    val kageFramesV02: KageFrames,
+    val kageFramesV03: KageFrames,
+    val kageV02TemSpritesProprios: Boolean,
+    val kageV03TemSpritesProprios: Boolean,
     // Kage sprites
     val kageIdle: List<ImageBitmap>,
     val kageRun: List<ImageBitmap>,
@@ -95,6 +115,33 @@ class KageAssetStore(
             fun c(name: String) = decodeAsset(context, "cena/$name.webp")
             val drawings = HashMap<String, ImageBitmap>()
             fun s(name: String) = decodeAsset(context, "sprites/$name").also { drawings[name.removeSuffix(".png")] = it }
+            fun frames(prefixo: String): KageFrames {
+                fun f(nome: String) = decodeAsset(context, "sprites/$prefixo$nome")
+                return KageFrames(
+                    idle = (0..3).map { f("kage_idle_$it.png") },
+                    run = (0..7).map { f("kage_run_$it.png") },
+                    jump = (0..5).map { f("kage_jump_$it.png") },
+                    atk1 = (0..3).map { f("kage_atk1_$it.png") },
+                    atk2 = (0..3).map { f("kage_atk2_$it.png") },
+                    atk3 = (0..3).map { f("kage_atk3_$it.png") },
+                    parry = (0..2).map { f("kage_parry_$it.png") },
+                    dash = (0..1).map { f("kage_dash_$it.png") },
+                    stance = f("kage_stance.png")
+                )
+            }
+            fun framesOpcionais(prefixo: String): KageFrames? = try {
+                frames(prefixo)
+            } catch (e: Exception) {
+                null
+            }
+            val framesV01 = frames("")
+            val framesV02 = framesOpcionais("v02/")
+            val framesV03 = framesOpcionais("v03/")
+            val capaMenu = try {
+                decodeAsset(context, "menu/capa_kage.jpg")
+            } catch (e: Exception) {
+                null
+            }
 
             KageAssetStore(
                 l00Sky = p("f01_l00.jpg"),
@@ -111,6 +158,12 @@ class KageAssetStore(
                     z("f01_z03.jpg"),
                     z("f01_z04.jpg")
                 ),
+                menuCover = capaMenu,
+                kageFramesV01 = framesV01,
+                kageFramesV02 = framesV02 ?: framesV01,
+                kageFramesV03 = framesV03 ?: framesV01,
+                kageV02TemSpritesProprios = framesV02 != null,
+                kageV03TemSpritesProprios = framesV03 != null,
                 kageIdle = (0..3).map { s("kage_idle_$it.png") },
                 kageRun = (0..7).map { s("kage_run_$it.png") },
                 kageJump = (0..5).map { s("kage_jump_$it.png") },

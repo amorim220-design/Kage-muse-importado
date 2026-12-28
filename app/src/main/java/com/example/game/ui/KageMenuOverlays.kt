@@ -40,62 +40,79 @@ fun KageTitleScreen(
     assets: KageAssetStore,
     moveControl: MoveControlSetting,
     onStartZone: (ZoneId) -> Unit,
+    onOpenArena: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showControlsModal by remember { mutableStateOf(false) }
+    var showZones by remember { mutableStateOf(false) }
+    val capa = assets.menuCover
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Real F01-Z04_A Sanctuary Bell backdrop
-        Image(
-            bitmap = assets.zoneArt[3],
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        // Atmospheric readable indigo-graphite vignette
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            KageGraphiteDeep.copy(alpha = 0.90f),
-                            KageGraphiteDeep.copy(alpha = 0.62f),
-                            KageGraphiteDeep.copy(alpha = 0.80f)
-                        )
-                    )
-                )
-        )
+        if (capa != null) {
+            // Capa oficial de Johnny (1870x841): titulo e JOGAR / SELECIONAR ZONA /
+            // CONTROLES ja estao desenhados na arte. Nada de texto por cima:
+            // so areas clicaveis transparentes alinhadas ao desenho.
+            Image(
+                bitmap = capa,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // Retangulo exibido da capa com Crop (mesma conta do ContentScale.Crop)
+                val proporcaoCapa = 1870f / 841f
+                val larguraExibida = if (maxWidth / maxHeight > proporcaoCapa) maxWidth else maxHeight * proporcaoCapa
+                val alturaExibida = if (maxWidth / maxHeight > proporcaoCapa) maxWidth / proporcaoCapa else maxHeight
+                val sobraX = (maxWidth - larguraExibida) / 2
+                val sobraY = (maxHeight - alturaExibida) / 2
 
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            // Left: Hero Title + Kage real combat stance + Primary CTAs
-            Column(
-                modifier = Modifier.weight(1.1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                @Composable
+                fun AreaClicavel(
+                    x0: Float, y0: Float, x1: Float, y1: Float,
+                    tag: String, acao: () -> Unit
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Bolt,
-                        contentDescription = null,
-                        tint = KageElectricCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.stage_f01_title).uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(color = KageAmber)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = sobraX + larguraExibida * x0, y = sobraY + alturaExibida * y0)
+                            .size(
+                                width = larguraExibida * (x1 - x0),
+                                height = alturaExibida * (y1 - y0)
+                            )
+                            .testTag(tag)
+                            .clickable { acao() }
                     )
                 }
 
+                // Fracoes medidas na arte 1870x841
+                AreaClicavel(0.070f, 0.555f, 0.330f, 0.670f, "title_play_button") {
+                    onStartZone(ZoneId.Z01)
+                }
+                AreaClicavel(0.105f, 0.680f, 0.295f, 0.740f, "title_zones_button") {
+                    showZones = !showZones
+                }
+                AreaClicavel(0.125f, 0.770f, 0.275f, 0.830f, "title_controls_button") {
+                    showControlsModal = true
+                }
+            }
+        } else {
+            // Sem a capa (binario ainda nao subiu): fundo da zona 4 + botoes por codigo
+            Image(
+                bitmap = assets.zoneArt[3],
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(KageGraphiteDeep.copy(alpha = 0.72f))
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.game_title),
                     style = MaterialTheme.typography.displayLarge.copy(color = KageAshText)
@@ -104,74 +121,96 @@ fun KageTitleScreen(
                     text = stringResource(R.string.game_subtitle),
                     style = MaterialTheme.typography.headlineMedium.copy(color = KageElectricCyan)
                 )
-
-                Text(
-                    text = "Protótipo jogável M1/M2 · 6 camadas em paralaxe · Kage, E01, E02 e Chefe B01 · Toque e Teclado.",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = KageMutedText),
-                    maxLines = 2
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Button(
+                    onClick = { onStartZone(ZoneId.Z01) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = KageCopper,
+                        contentColor = KageGraphiteDeep
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.testTag("title_play_button").height(48.dp)
                 ) {
-                    Button(
-                        onClick = { onStartZone(ZoneId.Z01) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = KageCopper,
-                            contentColor = KageGraphiteDeep
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .testTag("title_play_button")
-                            .height(48.dp)
-                            .border(1.5.dp, KageAmber, RoundedCornerShape(8.dp))
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.menu_play),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = { showControlsModal = true },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = KageAshText),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, KageElectricCyan.copy(alpha = 0.8f)),
-                        modifier = Modifier
-                            .testTag("title_controls_button")
-                            .height(48.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.menu_controls),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.menu_play), style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(
+                    onClick = { showZones = !showZones },
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = KageAshText),
+                    modifier = Modifier.testTag("title_zones_button").height(48.dp)
+                ) {
+                    Text(text = stringResource(R.string.menu_zone_select), style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(
+                    onClick = { showControlsModal = true },
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = KageAshText),
+                    modifier = Modifier.testTag("title_controls_button").height(48.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.menu_controls), style = MaterialTheme.typography.labelLarge)
                 }
             }
+        }
 
-            // Right: Direct Zone Select Cards using the 4 REAL Zone Artworks (F01-Z01_A .. Z04_A)
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        // ARENA DE TESTE: item novo, canto inferior esquerdo, sem cobrir a arte
+        OutlinedButton(
+            onClick = onOpenArena,
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = KageGraphiteDeep.copy(alpha = 0.72f),
+                contentColor = KageAmber
+            ),
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, KageAmber.copy(alpha = 0.85f)),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = 16.dp, bottom = 12.dp)
+                .testTag("title_arena_button")
+                .height(44.dp)
+        ) {
+            Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(text = "ARENA DE TESTE", style = MaterialTheme.typography.labelLarge)
+        }
+
+        if (showZones) {
+            Surface(
+                color = KageGraphite.copy(alpha = 0.94f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(end = 16.dp)
+                    .border(1.5.dp, KageCopper, RoundedCornerShape(12.dp))
             ) {
-                Text(
-                    text = stringResource(R.string.menu_zone_select),
-                    style = MaterialTheme.typography.labelSmall.copy(color = KageAmber)
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(ZoneId.entries) { zone ->
-                        ZoneCard(
-                            zone = zone,
-                            artwork = assets.zoneArt[zone.index],
-                            onClick = { onStartZone(zone) }
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.menu_zone_select),
+                            style = MaterialTheme.typography.labelSmall.copy(color = KageAmber),
+                            modifier = Modifier.weight(1f)
                         )
+                        IconButton(onClick = { showZones = false }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Filled.Close, contentDescription = null, tint = KageAshText)
+                        }
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(ZoneId.entries) { zone ->
+                            ZoneCard(
+                                zone = zone,
+                                artwork = assets.zoneArt[zone.index],
+                                onClick = { onStartZone(zone) }
+                            )
+                        }
                     }
                 }
             }
