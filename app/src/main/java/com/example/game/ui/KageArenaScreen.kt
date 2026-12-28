@@ -176,14 +176,14 @@ fun KageArenaScreen(
                 3 -> frames.atk3
                 else -> frames.atk1
             }
-            val passo = ((duracaoAtaque - acaoTempo) / duracaoAtaque * 4).toInt().coerceIn(0, 3)
+            val passo = ((duracaoAtaque - acaoTempo) / duracaoAtaque * lista.size).toInt().coerceIn(0, lista.size - 1)
             lista[passo]
         }
         acao == "parry" || acao == "escudo" -> frames.parry[1]
-        acao == "dash" -> frames.dash[if (acaoTempo > 0.14f) 0 else 1]
+        acao == "dash" -> frames.dash[((0.28f - acaoTempo) / 0.28f * frames.dash.size).toInt().coerceIn(0, frames.dash.size - 1)]
         py > 0.02f -> frames.jump[if (vy > 0.25f) 1 else if (vy > -0.25f) 3 else 4]
-        andando != 0 -> frames.run[((relogio * 10).toInt() % 8 + 8) % 8]
-        else -> frames.idle[((relogio * 3).toInt() % 4 + 4) % 4]
+        andando != 0 -> frames.run[((relogio * if (versao == 1) 14 else 10).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+        else -> frames.idle[((relogio * if (versao == 1) 8 else 3).toInt() % frames.idle.size + frames.idle.size) % frames.idle.size]
     }
     val frameInimigo = when {
         vidaInimigo <= 0f -> assets.b01Dead
@@ -200,7 +200,13 @@ fun KageArenaScreen(
         val altura = maxHeight
         val chaoY = altura * 0.78f
         val alturaJogador = altura * 0.46f
-        val larguraJogador = alturaJogador * (260f / 210f)
+        // Celula nova do V01 (512x432, personagem 296px, pivo 227,418) x canvas antigo
+        // (260x210, personagem 174px): mesma altura do personagem e mesma linha dos pes
+        val novo = frameJogador.width >= 512
+        val alturaImagem = if (novo) alturaJogador * (432f / 296f) / (210f / 174f) else alturaJogador
+        val larguraJogador = alturaImagem * (frameJogador.width.toFloat() / frameJogador.height.toFloat())
+        val pivoX = if (novo) 227f / 512f else 0.5f
+        val pivoY = if (novo) 418f / 432f else 202f / 210f
         val alturaInimigo = altura * 0.52f
         val larguraInimigo = alturaInimigo * (360f / 340f)
 
@@ -249,10 +255,10 @@ fun KageArenaScreen(
             contentDescription = null,
             modifier = Modifier
                 .offset(
-                    x = largura * px - larguraJogador / 2,
-                    y = chaoY - alturaJogador - altura * py
+                    x = largura * px - larguraJogador * (if (olhandoDireita) pivoX else 1f - pivoX),
+                    y = chaoY - alturaImagem * pivoY - altura * py
                 )
-                .size(width = larguraJogador, height = alturaJogador)
+                .size(width = larguraJogador, height = alturaImagem)
                 .graphicsLayer {
                         scaleX = if (olhandoDireita) 1f else -1f
                         rotationZ = if (versao == 3 && acao == "atk") {

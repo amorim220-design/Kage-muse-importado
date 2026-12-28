@@ -465,7 +465,7 @@ private fun DrawScope.drawKage(
         if (p.flipTimer > 0f) {
             // Turns over once in the air after bouncing off an enemy
             val t = 1f - p.flipTimer / SwordCombatController.FLIP_SEC
-            pose.set(if (t < 0.12f) assets.kageAtk3[1] else assets.kageJump[2], 48f + 312f * t * (2f - t), spin = true)
+            pose.set(if (t < 0.12f) assets.kageAtk3[6] else assets.kageJump[2], 48f + 312f * t * (2f - t), spin = true)
         } else pose.set(selectKageSprite(p, assets))
     }
     val body = Bodies.kage(engine)
@@ -533,16 +533,19 @@ private val kagePose = KagePose()
 private val ghostPose = KagePose()
 
 private fun DrawScope.drawKagePose(pose: KagePose, sx: Float, feetY: Float, ppu: Float, facingRight: Boolean, alpha: Float, tint: ColorFilter?) {
-    // Kage canvas is 260x210 with standing character ~174px tall -> 1.75 world units
+    // Canvas antigo 260x210 (personagem ~174px, pes a 8px do fundo) ou celula nova do V01
+    // 512x432 (personagem ~296px, pivo nos pes em 227,418): mesmo tamanho e linha dos pes
     val sprite = pose.sprite
-    val spriteWorldH = GameConstants.KAGE_HEIGHT * (210f / 174f)
+    val novo = sprite.width >= 512
+    val spriteWorldH = GameConstants.KAGE_HEIGHT * if (novo) (432f / 296f) else (210f / 174f)
     val drawH = (spriteWorldH * ppu).toInt()
     val drawW = (spriteWorldH * (sprite.width.toFloat() / sprite.height.toFloat()) * ppu).toInt()
     val dir = if (facingRight) 1f else -1f
     val cx = sx + dir * pose.shift * ppu
     val cy = feetY - pose.lift * ppu
-    val left = (cx - drawW * 0.5f).toInt()
-    val top = (cy - drawH + (8f / 210f) * drawH).toInt()
+    val pivoX = if (!novo) 0.5f else if (facingRight != pose.mirror) 227f / 512f else 1f - 227f / 512f
+    val left = (cx - drawW * pivoX).toInt()
+    val top = (cy - drawH * if (novo) (418f / 432f) else (202f / 210f)).toInt()
     val right = facingRight != pose.mirror
     if (pose.lean == 0f) {
         drawSpriteOriented(sprite, left, top, drawW, drawH, right, alpha, tint)
@@ -558,7 +561,7 @@ private fun DrawScope.drawKagePose(pose: KagePose, sx: Float, feetY: Float, ppu:
 /** Fading electric copies left behind by the strongest cuts. */
 private fun DrawScope.drawGhosts(fx: CombatFx, assets: KageAssetStore, toScreenX: (Float) -> Float, toScreenY: (Float) -> Float, ppu: Float) {
     for (g in fx.ghosts) {
-        if (!ghostPose.setAttack(g.action, g.moveTime, assets)) ghostPose.set(if (g.action == KageAction.DASH) assets.kageDash[1] else assets.kageStance)
+        if (!ghostPose.setAttack(g.action, g.moveTime, assets)) ghostPose.set(if (g.action == KageAction.DASH) assets.kageDash[4] else assets.kageStance)
         drawKagePose(ghostPose, toScreenX(g.x), toScreenY(g.y), ppu, g.right, 0.45f * (1f - g.age / g.duration), GHOST_TINT)
     }
 }
@@ -579,19 +582,19 @@ private fun selectKageSprite(p: PlayerState, assets: KageAssetStore): ImageBitma
     return when (p.action) {
         KageAction.IDLE -> {
             if (p.outOfCombatTimer < 2.5f) assets.kageStance
-            else assets.kageIdle[((p.animTimer * 3.5f).toInt()) % assets.kageIdle.size]
+            else assets.kageIdle[((p.animTimer * 8f).toInt()) % assets.kageIdle.size]
         }
-        KageAction.RUN -> assets.kageRun[((p.animTimer * 13f).toInt()) % assets.kageRun.size]
+        KageAction.RUN -> assets.kageRun[((p.animTimer * 14f).toInt()) % assets.kageRun.size]
         KageAction.JUMP_RISE -> if (p.vy > 7.0f) assets.kageJump[1] else assets.kageJump[2]
         KageAction.JUMP_APEX -> assets.kageJump[3]
         KageAction.JUMP_FALL -> assets.kageJump[4]
         KageAction.LAND -> assets.kageJump[5]
         KageAction.DASH -> {
             val progress = 1f - (p.actionTimer / GameConstants.DASH_DURATION)
-            if (progress < 0.22f) assets.kageDash[0] else assets.kageDash[1]
+            assets.kageDash[(progress * assets.kageDash.size).toInt().coerceIn(0, assets.kageDash.size - 1)]
         }
         KageAction.POWER_SLASH -> {
-            val idx = ((1f - p.actionTimer / GameConstants.P01_DURATION) * 4f).toInt().coerceIn(0, 3)
+            val idx = ((1f - p.actionTimer / GameConstants.P01_DURATION) * assets.kageAtk3.size).toInt().coerceIn(0, assets.kageAtk3.size - 1)
             assets.kageAtk3[idx]
         }
         KageAction.PARRY_GUARD -> {

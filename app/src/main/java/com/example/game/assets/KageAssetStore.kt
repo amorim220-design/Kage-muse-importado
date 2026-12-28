@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.example.game.render.BodyShape
 import com.example.game.render.BodyShapes
 import com.example.game.render.CombatSheets
 import com.example.game.render.SceneSheets
@@ -115,26 +116,30 @@ class KageAssetStore(
             fun c(name: String) = decodeAsset(context, "cena/$name.webp")
             val drawings = HashMap<String, ImageBitmap>()
             fun s(name: String) = decodeAsset(context, "sprites/$name").also { drawings[name.removeSuffix(".png")] = it }
-            fun frames(prefixo: String): KageFrames {
+            // V01 novo (folhas separadas): idle 8, run 12, dash 9, atk1/2 11, atk3 12, celula 512x432.
+            // V02/V03 seguem no formato antigo (36 quadros 260x210). Pulo/aparo/stance: antigos nas tres.
+            fun frames(prefixo: String, novo: Boolean): KageFrames {
                 fun f(nome: String) = decodeAsset(context, "sprites/$prefixo$nome")
+                // So os desenhos antigos entram no medidas.txt; os novos tem forma propria abaixo
+                fun antiga(nome: String) = f(nome).also { if (prefixo.isEmpty()) drawings[nome.removeSuffix(".png")] = it }
                 return KageFrames(
-                    idle = (0..3).map { f("kage_idle_$it.png") },
-                    run = (0..7).map { f("kage_run_$it.png") },
-                    jump = (0..5).map { f("kage_jump_$it.png") },
-                    atk1 = (0..3).map { f("kage_atk1_$it.png") },
-                    atk2 = (0..3).map { f("kage_atk2_$it.png") },
-                    atk3 = (0..3).map { f("kage_atk3_$it.png") },
-                    parry = (0..2).map { f("kage_parry_$it.png") },
-                    dash = (0..1).map { f("kage_dash_$it.png") },
-                    stance = f("kage_stance.png")
+                    idle = (0 until if (novo) 8 else 4).map { f("kage_idle_$it.png") },
+                    run = (0 until if (novo) 12 else 8).map { f("kage_run_$it.png") },
+                    jump = (0..5).map { antiga("kage_jump_$it.png") },
+                    atk1 = (0 until if (novo) 11 else 4).map { f("kage_atk1_$it.png") },
+                    atk2 = (0 until if (novo) 11 else 4).map { f("kage_atk2_$it.png") },
+                    atk3 = (0 until if (novo) 12 else 4).map { f("kage_atk3_$it.png") },
+                    parry = (0..2).map { antiga("kage_parry_$it.png") },
+                    dash = (0 until if (novo) 9 else 2).map { f("kage_dash_$it.png") },
+                    stance = antiga("kage_stance.png")
                 )
             }
             fun framesOpcionais(prefixo: String): KageFrames? = try {
-                frames(prefixo)
+                frames(prefixo, novo = false)
             } catch (e: Exception) {
                 null
             }
-            val framesV01 = frames("")
+            val framesV01 = frames("", novo = true)
             val framesV02 = framesOpcionais("v02/")
             val framesV03 = framesOpcionais("v03/")
             val capaMenu = try {
@@ -164,15 +169,15 @@ class KageAssetStore(
                 kageFramesV03 = framesV03 ?: framesV01,
                 kageV02TemSpritesProprios = framesV02 != null,
                 kageV03TemSpritesProprios = framesV03 != null,
-                kageIdle = (0..3).map { s("kage_idle_$it.png") },
-                kageRun = (0..7).map { s("kage_run_$it.png") },
-                kageJump = (0..5).map { s("kage_jump_$it.png") },
-                kageAtk1 = (0..3).map { s("kage_atk1_$it.png") },
-                kageAtk2 = (0..3).map { s("kage_atk2_$it.png") },
-                kageAtk3 = (0..3).map { s("kage_atk3_$it.png") },
-                kageParry = (0..2).map { s("kage_parry_$it.png") },
-                kageDash = (0..1).map { s("kage_dash_$it.png") },
-                kageStance = s("kage_stance.png"),
+                kageIdle = framesV01.idle,
+                kageRun = framesV01.run,
+                kageJump = framesV01.jump,
+                kageAtk1 = framesV01.atk1,
+                kageAtk2 = framesV01.atk2,
+                kageAtk3 = framesV01.atk3,
+                kageParry = framesV01.parry,
+                kageDash = framesV01.dash,
+                kageStance = framesV01.stance,
                 e01Idle = s("e01_idle.png"),
                 e01Walk = listOf(s("e01_walk_0.png"), s("e01_walk_1.png")),
                 e01Windup = s("e01_windup.png"),
@@ -227,7 +232,15 @@ class KageAssetStore(
                     post = c("poste"), lamp = c("lanterna"), clouds = c("clarao"), farBolt = c("raio_longe"),
                     shrine = c("lanterna_pedra"), scroll = c("registro"), grass = c("capim")
                 ),
-                shapes = BodyShapes.read(context.assets.open("sprites/medidas.txt").use { it.reader().readText() }, drawings)
+                shapes = BodyShapes.read(context.assets.open("sprites/medidas.txt").use { it.reader().readText() }, drawings).also { shapes ->
+                    // Celula nova do V01: 512x432, pivo nos pes em (227, 418), topo ~122
+                    val formaNova = BodyShape(512, 432, 418f, 122f,
+                        FloatArray(BodyShapes.BANDS) { 227f }, FloatArray(BodyShapes.BANDS) { 50f }, pivotX = 227f)
+                    for (lista in listOf(framesV01.idle, framesV01.run, framesV01.dash,
+                        framesV01.atk1, framesV01.atk2, framesV01.atk3)) {
+                        for (img in lista) shapes.register(img, formaNova)
+                    }
+                }
             )
         }
     }

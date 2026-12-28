@@ -11,9 +11,12 @@ import kotlin.math.sqrt
  * Where the body runs inside one drawing: the middle and half width of six slices, feet to head.
  * Measured ahead of time by ferramentas/mede_poses.py.
  */
-class BodyShape(val width: Int, val height: Int, val foot: Float, val top: Float, val center: FloatArray, val half: FloatArray)
+class BodyShape(val width: Int, val height: Int, val foot: Float, val top: Float, val center: FloatArray, val half: FloatArray, val pivotX: Float = width / 2f)
 
 class BodyShapes(private val byImage: IdentityHashMap<ImageBitmap, BodyShape>) {
+    /** Forma medida fora do medidas.txt (sprites novos do V01, celula 512x432). */
+    fun register(image: ImageBitmap, shape: BodyShape) { byImage[image] = shape }
+
     fun of(image: ImageBitmap): BodyShape = byImage.getOrPut(image) {
         // A drawing that was not measured still draws, just without the bridge from the one before
         BodyShape(image.width, image.height, image.height - 8f, 8f, FloatArray(BANDS) { image.width / 2f }, FloatArray(BANDS) { image.width / 5f })
@@ -115,8 +118,8 @@ class BodyMotion {
         if (old != null && bridge && (image !== sprite || right != this.right)) {
             val was = if (this.right) 1f else -1f
             for (i in 0 until BodyShapes.BANDS) {
-                val before = (old.center[i] - old.width * 0.5f) * this.unit * was + off[i]
-                val now = (shape.center[i] - shape.width * 0.5f) * unit * dir
+                val before = (old.center[i] - old.pivotX) * this.unit * was + off[i]
+                val now = (shape.center[i] - shape.pivotX) * unit * dir
                 off[i] = (before - now).coerceIn(-0.60f, 0.60f)
                 val w = old.half[i] * this.unit * (1f + wid[i]) / (shape.half[i] * unit)
                 // Turning around passes through the narrow side view
@@ -218,7 +221,7 @@ class BodyMotion {
             val i = f.toInt().coerceAtMost(BodyShapes.BANDS - 2)
             val t = f - i
             fun mix(a: FloatArray) = a[i] + (a[i + 1] - a[i]) * t
-            val c = (mix(s.center) - s.width * 0.5f) * unit
+            val c = (mix(s.center) - s.pivotX) * unit
             val half = mix(s.half) * unit
             val o = mix(off)
             val w = ((1f + mix(wid)) * narrow).coerceIn(0.35f, 2.0f)
@@ -229,7 +232,7 @@ class BodyMotion {
             y -= abs(bend) * abs(bend) * curve * 0.30f
             for (col in 0..COLS) {
                 val px = s.width * col / COLS.toFloat()
-                val d = (px - s.width * 0.5f) * unit - c
+                val d = (px - s.pivotX) * unit - c
                 // Only the body gets wider or narrower; sword and bow keep their length
                 val e = if (d > half) half * w + (d - half) else if (d < -half) -half * w + (d + half) else d * w
                 val behind = ((-d - half * 0.7f) / 0.35f).coerceIn(0f, 1f) * sway
