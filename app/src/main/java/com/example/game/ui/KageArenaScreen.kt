@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.game.assets.KageAssetStore
 import com.example.game.assets.KageFrames
+import com.example.game.audio.CombatSounds
+import androidx.compose.ui.platform.LocalContext
 import com.example.ui.theme.*
 import kotlin.math.abs
 import kotlin.math.max
@@ -65,6 +67,18 @@ fun KageArenaScreen(
         else -> 0f
     }
 
+    // Kit de jogabilidade por versao (dano em pontos, vida = 100)
+    // V01: 1 espada, rapido e fraco, sem poder. V02: 2 espadas + escudo.
+    // V03: rodopio, raios e dano maximo.
+    val danoGolpe = when (versao) { 3 -> 16f; 2 -> 10f; else -> 6f }
+    val velocidadeAndar = when (versao) { 3 -> 0.44f; 2 -> 0.38f; else -> 0.30f }
+    val velocidadeDash = when (versao) { 3 -> 1.10f; 2 -> 0.95f; else -> 0.80f }
+    val duracaoAtaque = when (versao) { 3 -> 0.55f; 2 -> 0.34f; else -> 0.42f }
+    val defesa = when (versao) { 3 -> 0.70f; 2 -> 0.55f; else -> 1.0f } // fracao do dano recebido
+    val contexto = LocalContext.current
+    val sons = remember { CombatSounds(contexto.applicationContext) }
+    DisposableEffect(sons) { onDispose { sons.release() } }
+
     // Estado do jogador (posicoes em fracao da largura, chao em fracao da altura)
     var px by remember { mutableFloatStateOf(0.25f) }
     var py by remember { mutableFloatStateOf(0f) } // altura acima do chao, fracao
@@ -101,8 +115,8 @@ fun KageArenaScreen(
 
                 // Movimento horizontal
                 val velocidade = when (acao) {
-                    "dash" -> 0.85f
-                    else -> 0.30f
+                    "dash" -> velocidadeDash
+                    else -> velocidadeAndar
                 }
                 if (acao == "dash") {
                     px += (if (olhandoDireita) 1f else -1f) * velocidade * dt
@@ -135,8 +149,17 @@ fun KageArenaScreen(
                     } else if (inimigoTempo <= 0f) {
                         inimigoAtacando = true
                         inimigoTempo = 1.6f
-                        if (acao != "parry" && acao != "dash") {
-                            vidaJogador = max(0f, vidaJogador - 0.08f)
+                        if (acao == "parry") {
+                            sons.play("aparo")
+                            if (versao == 3 && vidaInimigo > 0f) {
+                                vidaInimigo = max(0f, vidaInimigo - 0.08f) // contra-raio
+                                sons.play("raio")
+                            }
+                        } else if (acao == "escudo") {
+                            sons.play("bloqueio")
+                        } else if (acao != "dash") {
+                            vidaJogador = max(0f, vidaJogador - 0.08f * defesa)
+                            sons.play("dano")
                         }
                     } else if (inimigoTempo < 1.1f) {
                         inimigoAtacando = false
@@ -153,10 +176,10 @@ fun KageArenaScreen(
                 3 -> frames.atk3
                 else -> frames.atk1
             }
-            val passo = ((0.42f - acaoTempo) / 0.42f * 4).toInt().coerceIn(0, 3)
+            val passo = ((duracaoAtaque - acaoTempo) / duracaoAtaque * 4).toInt().coerceIn(0, 3)
             lista[passo]
         }
-        acao == "parry" -> frames.parry[((0.5f - acaoTempo) / 0.5f * 3).toInt().coerceIn(0, 2)]
+        acao == "parry" || acao == "escudo" -> frames.parry[1]
         acao == "dash" -> frames.dash[if (acaoTempo > 0.14f) 0 else 1]
         py > 0.02f -> frames.jump[if (vy > 0.25f) 1 else if (vy > -0.25f) 3 else 4]
         andando != 0 -> frames.run[((relogio * 10).toInt() % 8 + 8) % 8]
@@ -230,7 +253,12 @@ fun KageArenaScreen(
                     y = chaoY - alturaJogador - altura * py
                 )
                 .size(width = larguraJogador, height = alturaJogador)
-                .graphicsLayer { scaleX = if (olhandoDireita) 1f else -1f }
+                .graphicsLayer {
+                        scaleX = if (olhandoDireita) 1f else -1f
+                        rotationZ = if (versao == 3 && acao == "atk") {
+                            ((duracaoAtaque - acaoTempo) / duracaoAtaque) * 360f
+                        } else 0f
+                    }
         )
         Image(
             bitmap = frameInimigo,
@@ -240,6 +268,35 @@ fun KageArenaScreen(
                 .size(width = larguraInimigo, height = alturaInimigo)
                 .graphicsLayer { scaleX = if (ex > px) -1f else 1f }
         )
+
+        // Segundo arco de corte (V02, duas espadas) e arco do rodopio (V03)
+        if (acao == "atk" && versao > 1) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val centro = Offset(size.width * px, size.height * 0.78f - alturaJogador.toPx() * 0.55f - size.height * py)
+                val raio = alturaJogador.toPx() * 0.62f
+                val sentido = if (olhandoDireita) 1f else -1f
+                drawArc(
+                    color = if (versao == 3) KageElectricCyan else Color(0xFFBFEFFF),
+                    startAngle = if (sentido > 0) -70f else 110f,
+                    sweepAngle = 140f * sentido,
+                    useCenter = false,
+                    topLeft = Offset(centro.x - raio, centro.y - raio),
+                    size = androidx.compose.ui.geometry.Size(raio * 2, raio * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (versao == 3) 7f else 5f)
+                )
+                if (versao == 2) {
+                    drawArc(
+                        color = Color(0xFF7FD8E8),
+                        startAngle = if (sentido > 0) 30f else 10f,
+                        sweepAngle = 120f * sentido,
+                        useCenter = false,
+                        topLeft = Offset(centro.x - raio * 0.82f, centro.y - raio * 0.82f),
+                        size = androidx.compose.ui.geometry.Size(raio * 1.64f, raio * 1.64f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f)
+                    )
+                }
+            }
+        }
 
         // Raios do poder (V02 discreto, V03 tempestade, V01 quase nada)
         if (poderTempo > 0f && versao > 1) {
@@ -374,28 +431,42 @@ fun KageArenaScreen(
                 if (py == 0f) vy = 1.15f
             }
             BotaoToque("DASH", "arena_dash") { iniciarAcao("dash", 0.28f) }
-            BotaoToque("ATACAR", "arena_atacar") {
-                iniciarAcao("atk", 0.42f)
+            BotaoToque(if (versao == 3) "RODOPIO" else "ATACAR", "arena_atacar") {
+                iniciarAcao("atk", duracaoAtaque)
                 golpe = golpe % 3 + 1
-                val alcance = if (olhandoDireita) ex - px else px - ex
-                if (alcance in 0f..0.24f && vidaInimigo > 0f) {
-                    vidaInimigo = max(0f, vidaInimigo - if (versao == 3) 0.14f else 0.10f)
+                sons.play(when (versao) { 3 -> "corte3"; 2 -> "corte2"; else -> "corte" })
+                // V03 acerta dos dois lados (giro); V01/V02 so na frente
+                val alcance = if (versao == 3) abs(ex - px)
+                    else if (olhandoDireita) ex - px else px - ex
+                if (alcance in 0f..0.26f && vidaInimigo > 0f) {
+                    vidaInimigo = max(0f, vidaInimigo - danoGolpe / 100f)
+                    sons.play(if (versao == 1) "acerto" else "forte")
                     ex = min(0.95f, max(0.05f, ex + if (olhandoDireita) 0.015f else -0.015f))
                 }
             }
-            BotaoToque("PARRY", "arena_parry") { iniciarAcao("parry", 0.5f) }
-            BotaoToque("PODER", "arena_poder") {
-                poderTempo = if (versao == 3) 0.9f else 0.5f
-                val alcance = abs(ex - px)
-                if (alcance < 0.30f && vidaInimigo > 0f) {
-                    vidaInimigo = max(
-                        0f,
-                        vidaInimigo - when (versao) {
-                            3 -> 0.20f
-                            2 -> 0.12f
-                            else -> 0.04f
+            BotaoToque("PARRY", "arena_parry") {
+                iniciarAcao("parry", if (versao == 2) 0.65f else 0.5f)
+            }
+            BotaoToque(
+                when (versao) { 3 -> "PODER"; 2 -> "ESCUDO"; else -> "SEM PODER" },
+                "arena_poder"
+            ) {
+                when (versao) {
+                    3 -> {
+                        poderTempo = 0.9f
+                        sons.play("trovao")
+                        if (abs(ex - px) < 0.38f && vidaInimigo > 0f) {
+                            vidaInimigo = max(0f, vidaInimigo - 0.25f)
                         }
-                    )
+                    }
+                    2 -> {
+                        iniciarAcao("escudo", 0.8f)
+                        sons.play("bloqueio")
+                        if (abs(ex - px) < 0.22f) {
+                            ex = min(0.95f, max(0.05f, ex + if (ex > px) 0.05f else -0.05f))
+                        }
+                    }
+                    else -> Unit // V01 nao tem poder
                 }
             }
         }
