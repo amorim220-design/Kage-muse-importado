@@ -55,7 +55,7 @@ fun KageTouchControls(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
     ) {
         val scale = ActionButton.scaleFor(maxHeight.value)
 

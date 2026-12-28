@@ -22,9 +22,9 @@ enum class ActionButton(val size: Float, val touch: Float, val left: Boolean, pr
     HEAVY(56f, 72f, false, 180f, 90f),
 
     // Left side: centre from the left and from the bottom
-    HEAL(40f, 54f, true, 22f, 142f),
-    PARRY(46f, 56f, true, 79f, 146f),
-    POWER(44f, 54f, true, 136f, 142f);
+    HEAL(40f, 54f, true, 18f, 142f),
+    PARRY(46f, 56f, true, 75f, 146f),
+    POWER(44f, 54f, true, 132f, 142f);
 
     /** Centre of the button, counted from the edge of its own side and upwards from the bottom edge. */
     val fromSide: Float get() = if (left) a else HOME - b * cos(a * DEG)

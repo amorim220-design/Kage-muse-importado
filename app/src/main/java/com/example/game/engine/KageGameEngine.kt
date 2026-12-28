@@ -97,7 +97,7 @@ class KageGameEngine {
 
         screenMode = if (keepTitle) ScreenMode.TITLE else ScreenMode.PLAYING
         if (!keepTitle) {
-            if (difficulty != Difficulty.NORMAL) showToast("MODO ${difficulty.title}", 3f)
+            showToast("MODO ${difficulty.title}", 3f)
             when (startZone) {
                 ZoneId.Z01 -> {
                     playedZ01Beat = true
@@ -126,7 +126,10 @@ class KageGameEngine {
             val share = e.hp.toFloat() / e.maxHp
             e.maxHp = mode.lifeOf(EnemyDirector.baseLife(e.type))
             if (e.hp > 0) e.hp = Math.round(e.maxHp * share).coerceAtLeast(1)
+            // The new rhythm starts now, not after the old pause runs out
+            e.attackCooldown = mode.pause(e.attackCooldown)
         }
+        showToast("MODO ${mode.title}", 2.5f)
     }
 
     fun respawnAtCheckpoint() {

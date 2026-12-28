@@ -229,13 +229,13 @@ object EnemyDirector {
         val mode = engine.difficulty
         when (e.behavior) {
             EnemyBehavior.IDLE -> {
-                if (dist < 11.5f && onScreen) {
+                if (dist < mode.aggro(11.5f) && onScreen) {
                     e.behavior = EnemyBehavior.APPROACH
                 }
             }
             EnemyBehavior.APPROACH -> {
                 e.facingRight = dx >= 0f
-                if (dist > 14f) {
+                if (dist > mode.aggro(14f)) {
                     e.behavior = EnemyBehavior.IDLE
                 } else if (dist <= 1.95f && e.attackCooldown <= 0f && attackers < mode.attackersAtOnce && onScreen) {
                     warn(e, engine)
@@ -306,7 +306,7 @@ object EnemyDirector {
         val mode = engine.difficulty
         when (e.behavior) {
             EnemyBehavior.IDLE -> {
-                if (dist < 13.5f && onScreen) {
+                if (dist < mode.aggro(13.5f) && onScreen) {
                     e.behavior = EnemyBehavior.APPROACH
                 }
             }

@@ -45,6 +45,7 @@ class DifficultySetting(context: Context) {
 
 private val Difficulty.color: Color
     get() = when (this) {
+        Difficulty.EASY -> Color(0xFF7BD88F)
         Difficulty.NORMAL -> KageElectricCyan
         Difficulty.HARD -> KageAmber
         Difficulty.NIGHTMARE -> KageDangerRed

@@ -484,8 +484,16 @@ class KageEngineTest {
             assertTrue(Difficulty.HARD.warningOf(b) < b && Difficulty.NIGHTMARE.warningOf(b) < Difficulty.HARD.warningOf(b))
         }
         assertEquals(17, Difficulty.NORMAL.damage(17))
-        assertEquals(30, Difficulty.HARD.damage(20))
-        assertEquals(40, Difficulty.NIGHTMARE.damage(20))
+        assertEquals(11, Difficulty.EASY.damage(20))
+        assertEquals(34, Difficulty.HARD.damage(20))
+        assertEquals(48, Difficulty.NIGHTMARE.damage(20))
+        // Life and aggression move a lot too, so the mode is felt in the first fight
+        assertTrue(Difficulty.EASY.lifeOf(100) < 70 && Difficulty.HARD.lifeOf(100) > 140 && Difficulty.NIGHTMARE.lifeOf(100) > 180)
+        assertTrue(Difficulty.EASY.aggro(10f) < 10f && Difficulty.HARD.aggro(10f) > 12f && Difficulty.NIGHTMARE.aggro(10f) > Difficulty.HARD.aggro(10f))
+        assertTrue(Difficulty.EASY.attackersAtOnce == 1 && Difficulty.HARD.attackersAtOnce == 3)
+        assertTrue(Difficulty.EASY.pause(1f) > 1.5f && Difficulty.NIGHTMARE.pause(1f) < 0.35f)
+        // The left cluster hugs the corner: nothing of it reaches past 160 dp from the edge
+        for (b in ActionButton.entries) if (b.left) assertTrue("$b too far from the corner", 4f + b.fromSide + b.size / 2f <= 160f)
         // Changing it in the middle keeps the wounds the enemies already have
         val engine = KageGameEngine()
         val e = engine.enemies.first()
