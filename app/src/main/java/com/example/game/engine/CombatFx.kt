@@ -95,7 +95,7 @@ class CombatFx {
     }
 
     fun ghost(g: FxGhost) {
-        if (ghosts.size >= 5) ghosts.removeAt(0)
+        if (ghosts.size >= 9) ghosts.removeAt(0)
         ghosts.add(g)
     }
 

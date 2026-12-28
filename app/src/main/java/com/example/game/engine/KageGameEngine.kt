@@ -39,6 +39,7 @@ class KageGameEngine {
     var difficulty: Difficulty = Difficulty.NORMAL
         private set
 
+    private var dashGhostTimer = 0f
     private var dialogueBanner: DialogueBanner? = null
     private var statusToast: String? = null
     private var statusToastTimer: Float = 0f
@@ -289,6 +290,14 @@ class KageGameEngine {
         val beforeX = player.x
         val beforeY = player.y
         updatePlayer(dt)
+        // The dash leaves electric copies of Kage behind, fading where he was
+        if (player.action == KageAction.DASH) {
+            dashGhostTimer -= dt
+            if (dashGhostTimer <= 0f) {
+                dashGhostTimer = 0.028f
+                fx.ghost(FxGhost(player.x, player.y, player.facingRight, KageAction.DASH, 0f, 0.30f))
+            }
+        } else dashGhostTimer = 0f
         fx.carry(player.x - beforeX, player.y - beforeY)
         EnemyDirector.updateEnemies(dt, this, viewportWorldWidth * 0.5f)
         updateProjectiles(dt)
