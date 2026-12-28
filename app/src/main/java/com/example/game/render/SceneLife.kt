@@ -40,6 +40,7 @@ internal object SceneLife {
 
     // In the yard between the path and the houses, where the ground dips and lets them show
     val fires = listOf(Prop(8.4f, 0.80f, 1.0f), Prop(23.6f, 0.76f, 1.15f), Prop(40.6f, 0.80f, 1.0f), Prop(55.6f, 0.78f, 1.1f))
+    private val PUDDLES = listOf(6.5f, 12.8f, 19.4f, 26.2f, 34.8f, 42.5f, 50.6f, 58.3f, 65.8f, 73.5f, 81.2f, 87.6f)
     val lamps = listOf(Prop(2.6f, 0.90f, 1f), Prop(14.6f, 0.92f, 1f), Prop(30.2f, 0.90f, 1f), Prop(47.4f, 0.92f, 1f), Prop(62.6f, 0.90f, 1f), Prop(79.0f, 0.92f, 1f))
 
     /** Where each fire and lamp falls on the path as it is seen now, how far it reaches and its strength. */
@@ -131,7 +132,7 @@ internal object SceneLife {
         // Light on the walls behind and on the wet ground
         softLight(art.warmth, x, y - 0.75f * u, 5.2f * u, 4.2f * u, 0.42f * flick)
         softLight(art.warmth, x, y + 0.05f * u, 3.6f * u, 0.75f * u, 0.60f * flick)
-        for (s in 0..2) {
+        for (s in 0..4) {
             val t = (time * 0.21f + s / 3f) % 1f
             val d = (0.8f + 1.5f * t) * u
             softLight(art.smoke, x + (0.55f * t * t + 0.10f * sin(time * 0.9f + s * 2f)) * u, y - (0.9f + 2.1f * t) * u, d, d, 0.34f * (t * 5f).coerceAtMost(1f) * (1f - t), null, BlendMode.SrcOver)
@@ -145,7 +146,7 @@ internal object SceneLife {
         flame(art.fire, x - 0.24f * u, y - 0.05f * u, 0.74f * u, step + 5, false, 0.9f)
         flame(art.fire, x + 0.24f * u, y - 0.04f * u, 0.66f * u, step + 11, true, 0.9f)
         flame(art.fire, x, y - 0.02f * u, 1.18f * u, step, (step / 48) % 2 == 0, 1f)
-        for (s in 0 until 6) {
+        for (s in 0 until 14) {
             val t = (time * (0.42f + 0.06f * s) + s * 0.37f) % 1f
             val ex = x + (0.34f * sin(s * 2.4f) + 0.22f * sin(time * 1.7f + s * 1.3f) * t) * u
             val ey = y - (0.35f + 1.75f * t) * u
@@ -200,6 +201,21 @@ internal object SceneLife {
             val dx = l * sin(a)
             val dy = l * 0.6f * sin(a * 1.3f + 1f)
             drawLine(if (s % 3 == 0) LEAF_DRY else LEAF, Offset(c.x - dx, c.y - dy), Offset(c.x + dx, c.y + dy), 0.045f * ppu, StrokeCap.Round)
+        }
+        // Puddles on the path: still water that shimmers and rings where the rain lands
+        for (px in PUDDLES) {
+            val x = toScreenX(px)
+            if (x < -2f * ppu || x > size.width + 2f * ppu) continue
+            val y = toScreenY(GameConstants.groundElevationAt(px)) + 0.10f * ppu
+            val w = (1.5f + 0.5f * sin(px * 3.1f)) * ppu
+            val shimmer = 0.5f + 0.5f * sin(time * 2.3f + px * 5f)
+            drawOval(DROP.copy(alpha = 0.16f + 0.10f * shimmer), Offset(x - w / 2f, y - 0.07f * ppu), androidx.compose.ui.geometry.Size(w, 0.14f * ppu))
+            drawLine(DROP.copy(alpha = 0.25f + 0.30f * shimmer), Offset(x - w * 0.32f, y), Offset(x + w * (0.05f + 0.25f * shimmer), y), 1.8f, StrokeCap.Round, blendMode = BlendMode.Plus)
+            for (r in 0..1) {
+                val t = (time * 0.9f + px * 0.37f + r * 0.5f) % 1f
+                val rr = (0.08f + 0.30f * t) * ppu
+                drawOval(DROP.copy(alpha = 0.35f * (1f - t)), Offset(x - rr, y - rr * 0.22f), androidx.compose.ui.geometry.Size(rr * 2f, rr * 0.44f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4f))
+            }
         }
         for (s in 0 until 8) {
             val clock = time * 2.6f + s * 0.31f

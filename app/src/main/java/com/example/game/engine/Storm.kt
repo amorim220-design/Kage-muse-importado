@@ -11,14 +11,14 @@ import kotlin.math.floor
  * quick run of flashes, which can hurt people who are sensitive to them.
  */
 object Storm {
-    private const val EVERY = 11f
+    private const val EVERY = 8f
 
     class Strike(val at: Float, val place: Float, val power: Float, val bolt: Int, val thunderAfter: Float)
 
     fun strike(n: Int): Strike {
         val power = 0.72f + 0.28f * hash(n, 3)
         return Strike(
-            at = n * EVERY + 2.5f + 6f * hash(n, 1),
+            at = n * EVERY + 1.5f + 2.5f * hash(n, 1),
             place = hash(n, 2),
             power = power,
             bolt = if (hash(n, 4) < 0.80f) (hash(n, 5) * 2f).toInt() else -1, // -1: only the clouds light up
