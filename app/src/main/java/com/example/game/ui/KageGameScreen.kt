@@ -83,6 +83,7 @@ fun KageGameScreen(modifier: Modifier = Modifier) {
     val sounds = remember { CombatSounds(context.applicationContext) }
     DisposableEffect(sounds) { onDispose { sounds.release() } }
     var frameTick by remember { mutableLongStateOf(0L) }
+    var showArena by remember { mutableStateOf(false) }
     var hud by remember { mutableStateOf(engine.buildHudSnapshot()) }
     val focusRequester = remember { FocusRequester() }
 
@@ -123,7 +124,11 @@ fun KageGameScreen(modifier: Modifier = Modifier) {
     }
 
     // Handle Android Back gesture gracefully across non-Title states
-    BackHandler(enabled = hud.screenMode != ScreenMode.TITLE) {
+    BackHandler(enabled = showArena) {
+        showArena = false
+    }
+
+    BackHandler(enabled = !showArena && hud.screenMode != ScreenMode.TITLE) {
         when (engine.screenMode) {
             ScreenMode.PLAYING -> {
                 engine.screenMode = ScreenMode.PAUSED
@@ -155,17 +160,25 @@ fun KageGameScreen(modifier: Modifier = Modifier) {
     ) {
         when (hud.screenMode) {
             ScreenMode.TITLE -> {
-                KageTitleScreen(
-                    assets = assets,
-                    moveControl = moveControl,
-                    difficulty = difficulty.mode,
-                    onStartZone = { zone, mode ->
-                        difficulty.choose(mode)
-                        engine.chooseDifficulty(mode)
-                        engine.resetStage(startZone = zone, keepTitle = false)
-                        hud = engine.buildHudSnapshot()
-                    }
-                )
+                if (showArena) {
+                    KageArenaScreen(
+                        assets = assets,
+                        onExit = { showArena = false }
+                    )
+                } else {
+                    KageTitleScreen(
+                        assets = assets,
+                        moveControl = moveControl,
+                        difficulty = difficulty.mode,
+                        onStartZone = { zone, mode ->
+                            difficulty.choose(mode)
+                            engine.chooseDifficulty(mode)
+                            engine.resetStage(startZone = zone, keepTitle = false)
+                            hud = engine.buildHudSnapshot()
+                        },
+                        onOpenArena = { showArena = true }
+                    )
+                }
             }
             else -> {
                 // Live 6-layer parallax world + sprites + VFX
