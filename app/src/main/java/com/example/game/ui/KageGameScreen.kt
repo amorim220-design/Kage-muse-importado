@@ -78,6 +78,8 @@ fun KageGameScreen(modifier: Modifier = Modifier) {
     val difficulty = remember { DifficultySetting(context.applicationContext) }
     val engine = remember { KageGameEngine().apply { chooseDifficulty(difficulty.mode) } }
     val moveControl = remember { MoveControlSetting(context.applicationContext) }
+    val controlLayout = remember { ControlLayoutSetting(context.applicationContext) }
+    var editingControls by remember { mutableStateOf(false) }
     val sounds = remember { CombatSounds(context.applicationContext) }
     DisposableEffect(sounds) { onDispose { sounds.release() } }
     var frameTick by remember { mutableLongStateOf(0L) }
@@ -191,7 +193,7 @@ fun KageGameScreen(modifier: Modifier = Modifier) {
 
                 // Large multi-touch controls during active gameplay
                 if (hud.screenMode == ScreenMode.PLAYING) {
-                    KageTouchControls(engine = engine, hud = hud, useStick = moveControl.useStick)
+                    KageTouchControls(engine = engine, hud = hud, useStick = moveControl.useStick, layout = controlLayout)
                 }
 
                 val changeDifficulty = { mode: Difficulty ->
@@ -222,7 +224,8 @@ fun KageGameScreen(modifier: Modifier = Modifier) {
                             onBackTitle = {
                                 engine.resetStage(keepTitle = true)
                                 hud = engine.buildHudSnapshot()
-                            }
+                            },
+                            onEditControls = { editingControls = true }
                         )
                     }
                     ScreenMode.DEFEAT -> {
@@ -257,6 +260,7 @@ fun KageGameScreen(modifier: Modifier = Modifier) {
                     }
                     else -> Unit
                 }
+                if (editingControls) KageControlsEditor(controlLayout, moveControl.useStick) { editingControls = false }
             }
         }
     }

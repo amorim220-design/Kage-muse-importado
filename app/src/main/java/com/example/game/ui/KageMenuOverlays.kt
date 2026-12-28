@@ -242,7 +242,8 @@ fun KagePauseOverlay(
     onResume: () -> Unit,
     onRestartCheckpoint: () -> Unit,
     onJumpZone: (ZoneId) -> Unit,
-    onBackTitle: () -> Unit
+    onBackTitle: () -> Unit,
+    onEditControls: () -> Unit = {}
 ) {
     var showControls by remember { mutableStateOf(false) }
 
@@ -303,6 +304,11 @@ fun KagePauseOverlay(
                 }
 
                 MoveControlPicker(moveControl)
+                OutlinedButton(
+                    onClick = onEditControls,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, KageAmber),
+                    modifier = Modifier.testTag("pause_edit_buttons").heightIn(min = 48.dp)
+                ) { Text("EDITAR BOTÕES", style = MaterialTheme.typography.labelLarge.copy(color = KageAmber)) }
                 DifficultyPicker(hud.difficulty, onDifficulty)
 
                 if (showControls) {
