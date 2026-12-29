@@ -197,7 +197,7 @@ class KageAssetStore(
                     val (quadros, cols) = atlasRefinado.getValue(versao + "_" + nome)
                     val folha = decodeAsset(context, "sprites/refinado/" + versao + "_" + nome + ".webp")
                     val bmp = folha.asAndroidBitmap()
-                    (0 until quadros).map { i ->
+                    return (0 until quadros).map { i ->
                         Bitmap.createBitmap(bmp, (i % cols) * 640, (i / cols) * 400, 640, 400).asImageBitmap()
                     }
                 }
