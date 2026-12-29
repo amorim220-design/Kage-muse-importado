@@ -661,7 +661,7 @@ private fun DrawScope.drawEnemy(
     val shake = if (e.flinch > 0f) sin(worldTime * 160f) * (e.flinch / 0.20f).coerceAtMost(1f) * ppu * (if (isBoss) 0.02f else 0.04f) else 0f
     // Getting ready to strike, the whole edge of the body turns red hot
     val rim = if (warning) WARN_RIM else ENEMY_RIM
-    drawBody(body, engine, e.x, if (isBoss) 2.9f else GameConstants.KAGE_HEIGHT, sx + shake, feetY, groundY - feetY, ppu, deadAlpha, tint, rim, if (e.behavior == EnemyBehavior.DEAD) 0f else if (warning) 1.12f else Bodies.fight)
+    drawBody(body, engine, e.x, if (isBoss && assets.b01Anims != null) 4.2f else if (isBoss) 2.9f else GameConstants.KAGE_HEIGHT, sx + shake, feetY, groundY - feetY, ppu, deadAlpha, tint, rim, if (e.behavior == EnemyBehavior.DEAD) 0f else if (warning) 1.12f else Bodies.fight)
     warnings.note(e, sx + shake, feetY)
 
     // Floating compact HP bar for non-boss enemies when damaged
@@ -736,22 +736,69 @@ private fun selectEnemySprite(e: EnemyEntity, assets: KageAssetStore): ImageBitm
             else -> assets.e02Idle
         }
         EnemyType.B01_ASH_GUARDIAN -> {
-            if (e.behavior == EnemyBehavior.DEAD) return assets.b01Dead
-            if (e.behavior == EnemyBehavior.STAGGER) return if (e.bossPhase == 2) assets.b01P2Stagger else assets.b01P1Stagger
-            if (e.bossPhase == 2) {
-                when (e.behavior) {
-                    EnemyBehavior.TELEGRAPH -> assets.b01P2Raise
-                    EnemyBehavior.ATTACK -> assets.b01P2Slam
-                    EnemyBehavior.APPROACH -> if (((e.animTimer * 3.5f).toInt()) % 2 == 0) assets.b01P2Walk else assets.b01P2Idle
-                    else -> assets.b01P2Idle
+            val anims = assets.b01Anims
+            if (anims == null) {
+                // Fallback: poses antigas ate os atlas subirem
+                if (e.behavior == EnemyBehavior.DEAD) return assets.b01Dead
+                if (e.behavior == EnemyBehavior.STAGGER) return if (e.bossPhase == 2) assets.b01P2Stagger else assets.b01P1Stagger
+                if (e.bossPhase == 2) {
+                    when (e.behavior) {
+                        EnemyBehavior.TELEGRAPH -> assets.b01P2Raise
+                        EnemyBehavior.ATTACK -> assets.b01P2Slam
+                        EnemyBehavior.APPROACH -> if (((e.animTimer * 3.5f).toInt()) % 2 == 0) assets.b01P2Walk else assets.b01P2Idle
+                        else -> assets.b01P2Idle
+                    }
+                } else {
+                    when (e.behavior) {
+                        EnemyBehavior.APPROACH -> if (((e.animTimer * 3.5f).toInt()) % 2 == 0) assets.b01P1Walk else assets.b01P1Idle
+                        EnemyBehavior.TELEGRAPH -> if (e.bossAttackKind == BossAttackKind.SWIPE) assets.b01P1Windup else assets.b01P1Raise
+                        EnemyBehavior.ATTACK -> if (e.bossAttackKind == BossAttackKind.SWIPE) assets.b01P1Swipe else assets.b01P1Slam
+                        EnemyBehavior.RECOVER -> assets.b01P1Stand
+                        else -> assets.b01P1Idle
+                    }
                 }
             } else {
-                when (e.behavior) {
-                    EnemyBehavior.APPROACH -> if (((e.animTimer * 3.5f).toInt()) % 2 == 0) assets.b01P1Walk else assets.b01P1Idle
-                    EnemyBehavior.TELEGRAPH -> if (e.bossAttackKind == BossAttackKind.SWIPE) assets.b01P1Windup else assets.b01P1Raise
-                    EnemyBehavior.ATTACK -> if (e.bossAttackKind == BossAttackKind.SWIPE) assets.b01P1Swipe else assets.b01P1Slam
-                    EnemyBehavior.RECOVER -> assets.b01P1Stand
-                    else -> assets.b01P1Idle
+                // Folhas de Johnny: 12 quadros por acao; preparo = primeira
+                // metade (telegrafo), golpe = segunda metade
+                fun lista(nome: String) = anims.getValue(nome)
+                fun ciclo(nome: String, fps: Float): ImageBitmap {
+                    val l = lista(nome)
+                    return l[((e.animTimer * fps).toInt() % l.size + l.size) % l.size]
+                }
+                fun golpe(nome: String): ImageBitmap {
+                    val l = lista(nome)
+                    val q = when (e.behavior) {
+                        EnemyBehavior.TELEGRAPH ->
+                            if (e.warnTime > 0f) (1f - e.stateTimer / e.warnTime).coerceIn(0f, 1f) * 0.5f else 0.5f
+                        EnemyBehavior.ATTACK -> 0.5f + (1f - (e.stateTimer / 0.7f).coerceIn(0f, 1f)) * 0.5f
+                        else -> 0f
+                    }
+                    return l[(q * l.size).toInt().coerceIn(0, l.size - 1)]
+                }
+                when {
+                    e.behavior == EnemyBehavior.DEAD -> {
+                        val l = lista("morte")
+                        l[((e.deathTimer / 1.5f) * l.size).toInt().coerceIn(0, l.size - 1)]
+                    }
+                    e.bossTransformTimer > 0f -> {
+                        val l = lista("transformacao")
+                        l[(((1.5f - e.bossTransformTimer) / 1.5f) * l.size).toInt().coerceIn(0, l.size - 1)]
+                    }
+                    e.behavior == EnemyBehavior.STAGGER || e.behavior == EnemyBehavior.HURT ->
+                        ciclo("apanhando", 8f)
+                    e.behavior == EnemyBehavior.TELEGRAPH || e.behavior == EnemyBehavior.ATTACK ->
+                        golpe(when (e.bossAttackKind) {
+                            BossAttackKind.SLAM -> "soco"
+                            BossAttackKind.SWIPE -> "varredura"
+                            BossAttackKind.JUMP_SLAM -> "salto"
+                            BossAttackKind.BELL -> "sino"
+                            BossAttackKind.ROCK -> "pedra"
+                            BossAttackKind.DOUBLE_SLAM -> "soco_duplo"
+                            BossAttackKind.CHARGE -> "investida"
+                            BossAttackKind.EMBER_RAIN, BossAttackKind.ASH_LINES -> "brasas"
+                        })
+                    e.behavior == EnemyBehavior.APPROACH -> ciclo("andar", 8f)
+                    else -> ciclo("idle", 8f)
                 }
             }
         }
@@ -840,6 +887,14 @@ private fun DrawScope.drawProjectiles(
                         alpha = (proj.life / 0.18f).coerceIn(0f, 1f)
                     )
                 }
+            }
+            ProjectileKind.B01_ROCK -> {
+                // Bloco de pedra arremessado, girando no arco
+                val r = ppu * 0.42f
+                softLight(sheets.soft, sx, sy, ppu * 1.6f, ppu * 1.6f, 0.30f, HALO_WARN)
+                drawCircle(Color(0xFF4A4238), r, Offset(sx, sy))
+                drawCircle(Color(0xFF6B5D4A), r * 0.72f, Offset(sx - r * 0.18f, sy - r * 0.22f))
+                drawCircle(Color(0xFFFF9A3C).copy(alpha = 0.55f), r * 0.30f, Offset(sx + r * 0.25f, sy + r * 0.30f), blendMode = BlendMode.Plus)
             }
             ProjectileKind.B01_ASH_PILLAR -> {
                 val elapsed = proj.maxLife - proj.life

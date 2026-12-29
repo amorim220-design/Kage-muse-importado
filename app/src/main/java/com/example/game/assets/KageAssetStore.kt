@@ -96,6 +96,9 @@ class KageAssetStore(
     val b01P2Raise: ImageBitmap,
     val b01P2Slam: ImageBitmap,
     val b01Dead: ImageBitmap,
+    // Atlas animados do B01 (sprites/b01/*.webp, celula 600x800, 12 quadros);
+    // null enquanto os binarios nao subirem (fallback: poses antigas acima)
+    val b01Anims: Map<String, List<ImageBitmap>>? = null,
     // Prepared lights of the sword
     val vfx: CombatSheets,
     // Fire, lamps, mist and sky
@@ -228,6 +231,19 @@ class KageAssetStore(
             val framesV01 = refinadoV01 ?: framesV01Video ?: frames("", formato = 1)
             val framesV02 = refinadoV02 ?: framesOpcionais("v02/", formato = 2)
             val framesV03 = refinadoV03 ?: framesOpcionais("v03/", formato = 3)
+            // B01 Guardiao de Cinzas: 13 folhas de Johnny (29/12/2026), atlas
+            // WebP celula 600x800, chefao ~750px, pes ancorados no fundo
+            val b01Anims = try {
+                listOf("idle","andar","soco","varredura","salto","sino","pedra","apanhando",
+                    "transformacao","soco_duplo","investida","brasas","morte").associateWith { nome ->
+                    val folha = decodeAsset(context, "sprites/b01/b01_" + nome + ".webp").asAndroidBitmap()
+                    (0 until 12).map { i ->
+                        Bitmap.createBitmap(folha, (i % 6) * 600, (i / 6) * 800, 600, 800).asImageBitmap()
+                    }
+                }
+            } catch (e: Exception) {
+                null
+            }
             val capaMenu = try {
                 decodeAsset(context, "menu/capa_kage.jpg")
             } catch (e: Exception) {
@@ -293,6 +309,7 @@ class KageAssetStore(
                 b01P2Raise = s("b01_p2_raise.png"),
                 b01P2Slam = s("b01_p2_slam.png"),
                 b01Dead = s("b01_dead.png"),
+                b01Anims = b01Anims,
                 vfx = CombatSheets(
                     ribbon = v("fita"),
                     thrust = v("estocada"),
@@ -345,6 +362,12 @@ class KageAssetStore(
                             framesV01.atk1, framesV01.atk2, framesV01.atk3)) {
                             for (img in lista) shapes.register(img, formaNova)
                         }
+                    }
+                    // Celula do B01: 600x800, pes no fundo, centro 300
+                    if (b01Anims != null) {
+                        val formaB01 = BodyShape(600, 800, 800f, 50f,
+                            FloatArray(BodyShapes.BANDS) { 300f }, FloatArray(BodyShapes.BANDS) { 150f }, pivotX = 300f)
+                        for (lista in b01Anims.values) for (img in lista) shapes.register(img, formaB01)
                     }
                     // Celula eletrica do V03: 640x360, medido no idle: topo 24, pes 347,
                     // centro do corpo ~272 (bbox 156..389), altura do personagem ~323

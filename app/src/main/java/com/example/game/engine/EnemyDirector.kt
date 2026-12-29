@@ -183,6 +183,12 @@ object EnemyDirector {
         EnemyType.B01_ASH_GUARDIAN -> when (e.bossAttackKind) {
             BossAttackKind.SLAM -> if (e.bossPhase == 2) 0.68f else 0.78f
             BossAttackKind.SWIPE -> 0.56f
+            BossAttackKind.JUMP_SLAM -> 0.82f
+            BossAttackKind.BELL -> 0.85f
+            BossAttackKind.ROCK -> 0.90f
+            BossAttackKind.DOUBLE_SLAM -> 0.72f
+            BossAttackKind.CHARGE -> 0.80f
+            BossAttackKind.EMBER_RAIN -> 0.85f
             BossAttackKind.ASH_LINES -> 0.72f
         }
     }
@@ -382,11 +388,19 @@ object EnemyDirector {
         val mode = engine.difficulty
         // Trigger Phase 2 at 50% HP
         if (e.bossPhase == 1 && e.hp <= e.maxHp / 2) {
+            // Transformacao completa (folha 09): sino racha, invulneravel
             e.bossPhase = 2
+            e.bossTransformTimer = 1.5f
             e.behavior = EnemyBehavior.RECOVER
-            e.stateTimer = 0.85f
+            e.stateTimer = 1.5f
             e.attackCooldown = 0.7f
             engine.triggerBossPhase2Effects(e)
+            return
+        }
+        if (e.bossTransformTimer > 0f) {
+            e.bossTransformTimer -= dt
+            e.stateTimer = e.bossTransformTimer
+            if (e.bossTransformTimer <= 0f) e.behavior = EnemyBehavior.APPROACH
             return
         }
 
@@ -401,14 +415,21 @@ object EnemyDirector {
             EnemyBehavior.APPROACH -> {
                 e.facingRight = dx >= 0f
                 val desiredRange = if (e.bossPhase == 2) 3.4f else 2.85f
-                if (dist <= desiredRange && e.attackCooldown <= 0f) {
-                    // Alternate slam, swipe, and in Phase 2 ash lines
-                    val nextKind = when {
-                        e.bossPhase == 2 && e.bossComboCounter % 2 == 1 -> BossAttackKind.ASH_LINES
-                        e.bossComboCounter % 2 == 0 -> BossAttackKind.SLAM
-                        else -> BossAttackKind.SWIPE
+                if (e.attackCooldown <= 0f && dist <= desiredRange) {
+                    // Perto: etapa 1 soco/varredura; etapa 2 soco duplo/investida/brasas
+                    e.bossAttackKind = if (e.bossPhase == 2) when (e.bossComboCounter % 3) {
+                        0 -> BossAttackKind.DOUBLE_SLAM
+                        1 -> BossAttackKind.CHARGE
+                        else -> BossAttackKind.EMBER_RAIN
+                    } else if (e.bossComboCounter % 2 == 0) BossAttackKind.SLAM else BossAttackKind.SWIPE
+                    warn(e, engine)
+                } else if (e.attackCooldown <= 0f && dist > desiredRange + 1.6f && e.bossPhase == 1) {
+                    // Longe (etapa 1): pedra, sino ou salto esmagador, em ciclo
+                    e.bossAttackKind = when (e.bossComboCounter % 3) {
+                        0 -> BossAttackKind.ROCK
+                        1 -> BossAttackKind.BELL
+                        else -> BossAttackKind.JUMP_SLAM
                     }
-                    e.bossAttackKind = nextKind
                     warn(e, engine)
                 } else if (dist > 2.1f) {
                     val dir = sign(dx)
@@ -421,7 +442,12 @@ object EnemyDirector {
                 glint(e, dt, engine)
                 if (e.stateTimer <= 0f) {
                     e.behavior = EnemyBehavior.ATTACK
-                    e.stateTimer = 0.36f
+                    e.stateTimer = when (e.bossAttackKind) {
+                        BossAttackKind.CHARGE -> 0.85f
+                        BossAttackKind.JUMP_SLAM -> 0.70f
+                        BossAttackKind.ROCK, BossAttackKind.BELL, BossAttackKind.EMBER_RAIN -> 0.55f
+                        else -> 0.36f
+                    }
                     e.hasDealtHit = false
                     if (e.bossAttackKind == BossAttackKind.SWIPE) {
                         // Three claws tearing the air
@@ -435,6 +461,17 @@ object EnemyDirector {
             EnemyBehavior.ATTACK -> {
                 e.stateTimer -= dt
                 val dir = if (e.facingRight) 1f else -1f
+                // Investida atropela; salto esmagador voa ate o Kage
+                if (e.bossAttackKind == BossAttackKind.CHARGE && e.stateTimer > 0.15f) {
+                    e.x = (e.x + dir * 9.5f * dt).coerceIn(minX, maxX)
+                    if (!e.hasDealtHit && abs(engine.player.x - e.x) <= 1.5f && abs(engine.player.y - e.y) <= 1.6f) {
+                        e.hasDealtHit = true
+                        engine.applyDamageToPlayer(mode.damage(GameConstants.B01_SWIPE_DAMAGE + 4), e, dir, parryable = false)
+                    }
+                }
+                if (e.bossAttackKind == BossAttackKind.JUMP_SLAM && e.stateTimer > 0.30f) {
+                    e.x = (e.x + dir * 6.5f * dt).coerceIn(minX, maxX)
+                }
 
                 if (!e.hasDealtHit && e.stateTimer <= 0.28f) {
                     e.hasDealtHit = true
@@ -463,6 +500,49 @@ object EnemyDirector {
                             engine.fx.emberSpray(e.x + dir * 1.6f, e.y + 1.3f, dir, 10)
                             if (abs(engine.player.x - (e.x + dir * 1.75f)) <= 2.1f && abs(engine.player.y - e.y) <= 1.55f) {
                                 engine.applyDamageToPlayer(mode.damage(GameConstants.B01_SWIPE_DAMAGE), e, dir, parryable = true)
+                            }
+                        }
+                        BossAttackKind.JUMP_SLAM, BossAttackKind.DOUBLE_SLAM -> {
+                            engine.addCameraShake(0.36f)
+                            poundGround(e.x + dir * 1.5f, engine, 1.25f)
+                            if (abs(engine.player.x - (e.x + dir * 1.6f)) <= 2.3f && abs(engine.player.y - e.y) <= 1.4f) {
+                                engine.applyDamageToPlayer(mode.damage(GameConstants.B01_SLAM_DAMAGE + 4), e, dir, parryable = true)
+                            }
+                            engine.spawnProjectile(ProjectileKind.B01_SHOCKWAVE, e.x + dir * 1.4f, e.y + 0.35f,
+                                dir * 8.2f, mode.damage(GameConstants.B01_WAVE_DAMAGE), false, 1.65f, 0.58f)
+                            if (e.bossAttackKind == BossAttackKind.DOUBLE_SLAM) {
+                                engine.spawnProjectile(ProjectileKind.B01_SHOCKWAVE, e.x - dir * 1.4f, e.y + 0.35f,
+                                    -dir * 8.2f, mode.damage(GameConstants.B01_WAVE_DAMAGE), false, 1.65f, 0.58f)
+                            }
+                        }
+                        BossAttackKind.BELL -> {
+                            // Toque do sino: onda de choque nos dois sentidos
+                            engine.addCameraShake(0.30f)
+                            engine.fx.cue("coluna")
+                            for (s in listOf(1f, -1f)) engine.spawnProjectile(
+                                ProjectileKind.B01_SHOCKWAVE, e.x + s * 1.2f, e.y + 0.35f,
+                                s * 7.4f, mode.damage(GameConstants.B01_WAVE_DAMAGE), false, 1.9f, 0.62f)
+                        }
+                        BossAttackKind.ROCK -> {
+                            engine.fx.cue("pancada")
+                            engine.spawnProjectile(ProjectileKind.B01_ROCK, e.x + dir * 1.0f, e.y + 3.4f,
+                                dir * 7.0f, mode.damage(GameConstants.B01_SLAM_DAMAGE), false, 2.2f, 0.55f)
+                        }
+                        BossAttackKind.CHARGE -> {
+                            engine.addCameraShake(0.24f)
+                            poundGround(e.x, engine, 0.9f)
+                        }
+                        BossAttackKind.EMBER_RAIN -> {
+                            engine.addCameraShake(0.32f)
+                            poundGround(e.x + dir * 1.4f, engine, 1.2f)
+                            val startX = (engine.player.x - 3.9f).coerceIn(minX + 0.8f, maxX - 8.2f)
+                            for (i in 0..3) {
+                                val px = (startX + i * 2.6f).coerceIn(minX + 0.5f, maxX - 0.5f)
+                                engine.spawnProjectile(ProjectileKind.B01_ASH_PILLAR, px,
+                                    GameConstants.groundElevationAt(px), 0f,
+                                    mode.damage(GameConstants.B01_ASH_LINE_DAMAGE), false,
+                                    PILLAR_WARNING_OFF + mode.warningOf(PILLAR_WARNING), 0.85f,
+                                    warn = mode.warningOf(PILLAR_WARNING))
                             }
                         }
                         BossAttackKind.ASH_LINES -> {

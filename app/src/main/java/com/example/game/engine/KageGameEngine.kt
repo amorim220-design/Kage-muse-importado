@@ -157,6 +157,7 @@ class KageGameEngine {
                 e.y = GameConstants.groundElevationAt(e.x)
                 e.behavior = EnemyBehavior.IDLE
                 e.bossPhase = 1
+                e.bossTransformTimer = 0f
                 e.bossComboCounter = 0
                 e.stateTimer = 0f
                 e.attackCooldown = 0.6f
@@ -336,7 +337,7 @@ class KageGameEngine {
     }
 
     /** The guardian sleeps until its arena closes, so the blade doesn't go looking for it. */
-    fun canBeHit(e: EnemyEntity): Boolean = e.type != EnemyType.B01_ASH_GUARDIAN || bossArenaLocked
+    fun canBeHit(e: EnemyEntity): Boolean = e.type != EnemyType.B01_ASH_GUARDIAN || (bossArenaLocked && e.bossTransformTimer <= 0f)
 
     fun nobodyLeftNearby(): Boolean = enemies.none { it.behavior != EnemyBehavior.DEAD && canBeHit(it) && abs(it.x - player.x) < 10f }
 
@@ -786,6 +787,7 @@ class KageGameEngine {
                 x = x,
                 y = y,
                 vx = vx,
+                vy = if (kind == ProjectileKind.B01_ROCK) 3.2f else 0f,
                 damage = damage,
                 fromPlayer = fromPlayer,
                 life = life,
@@ -809,6 +811,17 @@ class KageGameEngine {
             }
 
             proj.x += proj.vx * dt
+            if (proj.kind == ProjectileKind.B01_ROCK) {
+                // Pedra arremessada: arco com gravidade, quebra no chao
+                proj.vy -= 16f * dt
+                proj.y += proj.vy * dt
+                if (proj.y <= GameConstants.groundElevationAt(proj.x) + 0.3f) {
+                    fx.embers(proj.x, proj.y, 0.5f, 8)
+                    fx.cue("pancada")
+                    proj.active = false
+                    continue
+                }
+            }
             if (proj.kind == ProjectileKind.B01_SHOCKWAVE) {
                 proj.y = GameConstants.groundElevationAt(proj.x) + 0.32f
             }

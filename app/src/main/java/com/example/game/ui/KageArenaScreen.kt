@@ -98,6 +98,13 @@ fun KageArenaScreen(
     var vidaInimigo by remember { mutableFloatStateOf(1f) }
     var inimigoTempo by remember { mutableFloatStateOf(0f) }
     var inimigoAtacando by remember { mutableStateOf(false) }
+    // B01 de verdade na arena: fase, acao atual e ciclo de golpes
+    var inimigoFase by remember { mutableIntStateOf(1) }
+    var inimigoAcao by remember { mutableStateOf("andar") }
+    var inimigoAcaoTempo by remember { mutableFloatStateOf(0f) }
+    var inimigoAcaoTotal by remember { mutableFloatStateOf(1f) }
+    var inimigoGolpes by remember { mutableIntStateOf(0) }
+    var inimigoMorteTempo by remember { mutableFloatStateOf(0f) }
     var relogio by remember { mutableFloatStateOf(0f) }
 
     fun iniciarAcao(nome: String, duracao: Float) {
@@ -142,31 +149,60 @@ fun KageArenaScreen(
                     if (acaoTempo <= 0f) acao = "idle"
                 }
 
-                // Inimigo: aproxima, ataca de perto, recebe golpe
+                // B01: aproxima, telegrafa e golpeia; aos 50% transforma
                 inimigoTempo -= dt
+                if (inimigoAcaoTempo > 0f) inimigoAcaoTempo -= dt
                 val distancia = ex - px
-                if (vidaInimigo > 0f) {
-                    if (abs(distancia) > 0.16f) {
-                        ex -= (if (distancia > 0) 1f else -1f) * 0.055f * dt
+                if (vidaInimigo <= 0f) {
+                    inimigoMorteTempo += dt
+                    inimigoAcao = "morte"
+                } else if (inimigoAcao == "transformacao") {
+                    if (inimigoAcaoTempo <= 0f) { inimigoAcao = "andar"; inimigoTempo = 0.8f }
+                } else if (inimigoFase == 1 && vidaInimigo <= 0.5f) {
+                    inimigoFase = 2
+                    inimigoAcao = "transformacao"
+                    inimigoAcaoTotal = 1.5f; inimigoAcaoTempo = 1.5f
+                    inimigoAtacando = false
+                    sons.play("coluna")
+                } else if (inimigoAcaoTempo > 0f) {
+                    // Golpe em andamento: investida avanca, salto fecha distancia
+                    if (inimigoAcao == "investida") ex = (ex - (if (distancia > 0) 1f else -1f) * 0.30f * dt).coerceIn(0.08f, 0.95f)
+                    if (inimigoAcao == "salto") ex = (ex - (if (distancia > 0) 1f else -1f) * 0.18f * dt).coerceIn(0.08f, 0.95f)
+                    // Dano no impacto (segunda metade da animacao), uma vez por golpe
+                    if (inimigoAtacando && inimigoAcaoTempo < inimigoAcaoTotal * 0.45f) {
                         inimigoAtacando = false
-                    } else if (inimigoTempo <= 0f) {
-                        inimigoAtacando = true
-                        inimigoTempo = 1.6f
-                        if (acao == "parry") {
-                            sons.play("aparo")
-                            if (versao == 3 && vidaInimigo > 0f) {
-                                vidaInimigo = max(0f, vidaInimigo - 0.08f) // contra-raio
-                                sons.play("raio")
-                            }
-                        } else if (acao == "escudo") {
-                            sons.play("bloqueio")
-                        } else if (acao != "dash") {
-                            vidaJogador = max(0f, vidaJogador - 0.08f * defesa)
-                            sons.play("dano")
+                        val alcanceGolpe = when (inimigoAcao) {
+                            "sino", "pedra", "brasas" -> 0.55f
+                            "investida", "salto" -> 0.22f
+                            else -> 0.30f
                         }
-                    } else if (inimigoTempo < 1.1f) {
-                        inimigoAtacando = false
+                        if (abs(distancia) < alcanceGolpe) {
+                            if (acao == "parry") {
+                                sons.play("aparo")
+                                if (versao == 3) { vidaInimigo = max(0f, vidaInimigo - 0.08f); sons.play("raio") }
+                            } else if (acao == "escudo") {
+                                sons.play("bloqueio")
+                            } else if (acao != "dash" && py < 0.08f) {
+                                vidaJogador = max(0f, vidaJogador - 0.10f * defesa)
+                                sons.play("dano")
+                            }
+                        }
+                        sons.play("pancada")
                     }
+                } else if (inimigoTempo <= 0f && abs(distancia) < 0.62f) {
+                    // Escolhe o golpe do ciclo da fase e telegrafa (preparo visivel)
+                    inimigoAcao = if (inimigoFase == 2) when (inimigoGolpes % 3) {
+                        0 -> "soco_duplo"; 1 -> "investida"; else -> "brasas"
+                    } else if (abs(distancia) > 0.34f) when (inimigoGolpes % 3) {
+                        0 -> "pedra"; 1 -> "sino"; else -> "salto"
+                    } else if (inimigoGolpes % 2 == 0) "soco" else "varredura"
+                    inimigoGolpes++
+                    inimigoAcaoTotal = 1.15f; inimigoAcaoTempo = 1.15f
+                    inimigoAtacando = true
+                    inimigoTempo = 2.1f
+                } else {
+                    inimigoAcao = "andar"
+                    if (abs(distancia) > 0.20f) ex -= (if (distancia > 0) 1f else -1f) * 0.055f * dt
                 }
             }
         }
@@ -203,10 +239,24 @@ fun KageArenaScreen(
         }
         else -> frames.idle[((relogio * 12f).toInt() % frames.idle.size + frames.idle.size) % frames.idle.size]
     }
-    val frameInimigo = when {
-        vidaInimigo <= 0f -> assets.b01Dead
-        inimigoAtacando -> assets.b01P1Swipe
-        else -> assets.b01P1Walk
+    val frameInimigo = run {
+        val anims = assets.b01Anims
+        if (anims == null) {
+            when {
+                vidaInimigo <= 0f -> assets.b01Dead
+                inimigoAtacando -> assets.b01P1Swipe
+                else -> assets.b01P1Walk
+            }
+        } else {
+            val lista = anims[inimigoAcao] ?: anims.getValue("idle")
+            val idx = when (inimigoAcao) {
+                "andar", "idle" -> ((relogio * 8f).toInt() % lista.size + lista.size) % lista.size
+                "morte" -> ((inimigoMorteTempo / 1.5f) * lista.size).toInt().coerceIn(0, lista.size - 1)
+                else -> (((inimigoAcaoTotal - inimigoAcaoTempo) / inimigoAcaoTotal) * lista.size)
+                    .toInt().coerceIn(0, lista.size - 1)
+            }
+            lista[idx]
+        }
     }
 
     BoxWithConstraints(
@@ -236,8 +286,9 @@ fun KageArenaScreen(
         val larguraJogador = alturaImagem * (frameJogador.width.toFloat() / frameJogador.height.toFloat())
         val pivoX = when { refinado -> 0.5f; eletrico -> 272f / 640f; video -> 200f / 416f; novo -> 227f / 512f; else -> 0.5f }
         val pivoY = when { refinado -> 1f; eletrico -> 347f / 360f; video -> 539f / 552f; novo -> 418f / 432f; else -> 202f / 210f }
-        val alturaInimigo = altura * 0.52f
-        val larguraInimigo = alturaInimigo * (360f / 340f)
+        val b01Animado = frameInimigo.width == 600 && frameInimigo.height == 800
+        val alturaInimigo = if (b01Animado) altura * 1.0f else altura * 0.52f
+        val larguraInimigo = if (b01Animado) alturaInimigo * (600f / 800f) else alturaInimigo * (360f / 340f)
 
         Image(
             bitmap = assets.zoneArt[3],
@@ -417,7 +468,7 @@ fun KageArenaScreen(
                             .background(KageElectricCyan)
                     )
                 }
-                Text("B01 TREINO", style = MaterialTheme.typography.labelSmall.copy(color = KageAshText))
+                Text(if (inimigoFase == 2) "B01 GUARDIAO DE CINZAS — ETAPA II" else "B01 GUARDIAO DE CINZAS", style = MaterialTheme.typography.labelSmall.copy(color = KageAshText))
                 Box(
                     Modifier.fillMaxWidth().height(8.dp)
                         .background(KageGraphite)
@@ -433,6 +484,11 @@ fun KageArenaScreen(
                 onClick = {
                     vidaJogador = 1f
                     vidaInimigo = 1f
+                    inimigoFase = 1
+                    inimigoAcao = "andar"
+                    inimigoAcaoTempo = 0f
+                    inimigoGolpes = 0
+                    inimigoMorteTempo = 0f
                     px = 0.25f
                     ex = 0.72f
                 },
@@ -485,7 +541,7 @@ fun KageArenaScreen(
                 // V03 acerta dos dois lados (giro); V01/V02 so na frente
                 val alcance = if (versao == 3) abs(ex - px)
                     else if (olhandoDireita) ex - px else px - ex
-                if (alcance in 0f..0.26f && vidaInimigo > 0f) {
+                if (alcance in 0f..0.26f && vidaInimigo > 0f && inimigoAcao != "transformacao") {
                     vidaInimigo = max(0f, vidaInimigo - danoGolpe / 100f)
                     sons.play(if (versao == 1) "acerto" else "forte")
                     ex = min(0.95f, max(0.05f, ex + if (olhandoDireita) 0.015f else -0.015f))
@@ -506,7 +562,7 @@ fun KageArenaScreen(
                     3 -> {
                         poderTempo = 0.9f
                         sons.play("trovao")
-                        if (abs(ex - px) < 0.38f && vidaInimigo > 0f) {
+                        if (abs(ex - px) < 0.38f && vidaInimigo > 0f && inimigoAcao != "transformacao") {
                             vidaInimigo = max(0f, vidaInimigo - 0.25f)
                         }
                     }

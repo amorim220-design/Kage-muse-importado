@@ -213,8 +213,14 @@ enum class EnemyBehavior {
 }
 
 enum class BossAttackKind {
-    SLAM,
-    SWIPE,
+    SLAM,          // soco no chao (etapa 1)
+    SWIPE,         // varredura (etapa 1)
+    JUMP_SLAM,     // salto esmagador (etapa 1)
+    BELL,          // toque do sino: onda de choque (etapa 1)
+    ROCK,          // arranca e arremessa pedra (etapa 1)
+    DOUBLE_SLAM,   // soco duplo em chamas de cinza (etapa 2)
+    CHARGE,        // investida (etapa 2)
+    EMBER_RAIN,    // chuva de brasas (etapa 2)
     ASH_LINES
 }
 
@@ -247,6 +253,7 @@ data class EnemyEntity(
     var bossPhase: Int = 1,
     var bossAttackKind: BossAttackKind = BossAttackKind.SLAM,
     var bossComboCounter: Int = 0,
+    var bossTransformTimer: Float = 0f,   // >0 durante a transformacao (invulneravel)
     var deathTimer: Float = 0f,
     // Reaction to being hit
     var juggleHits: Int = 0,
@@ -260,7 +267,8 @@ enum class ProjectileKind {
     E02_ARROW,
     KAGE_LIGHTNING_WAVE,
     B01_SHOCKWAVE,
-    B01_ASH_PILLAR
+    B01_ASH_PILLAR,
+    B01_ROCK
 }
 
 data class ProjectileEntity(
@@ -269,6 +277,7 @@ data class ProjectileEntity(
     var x: Float,
     var y: Float,
     var vx: Float,
+    var vy: Float = 0f,
     val damage: Int,
     val fromPlayer: Boolean,
     var life: Float,
