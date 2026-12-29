@@ -177,7 +177,7 @@ fun KageWorldCanvas(
         // World Props: R01 Registro Scroll, Z04 Checkpoint Shrine, Boss Arena Barriers
         drawWorldProps(engine, assets, ::toScreenX, ::toScreenY, ppu)
         SceneLife.air(this, camX, ppu, engine.worldTime, ::toScreenX, ::toScreenY)
-        SceneLife.sparks(this, camX, ppu, engine.worldTime, ::toScreenX, ::toScreenY)
+        // SceneLife.sparks desligado p/ diagnostico
 
         drawFxFlashes(fx, assets.vfx, behind = true, ::toScreenX, ::toScreenY, ppu)
 
