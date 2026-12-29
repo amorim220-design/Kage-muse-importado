@@ -2,6 +2,7 @@ package com.example.game.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.SystemClock
 import kotlin.random.Random
@@ -9,20 +10,21 @@ import kotlin.random.Random
 /** Short sounds of the sword and its hits. One voice pool, everything loaded up front. */
 class CombatSounds(context: Context) {
 
-    private class Cue(val files: List<String>, val volume: Float, val gapMs: Long, val spread: Float = 0.06f) {
+    private class Cue(val files: List<String>, val volume: Float, val gapMs: Long, val spread: Float = 0.06f, val alternate: Boolean = false) {
         var lastMs = 0L
+        var next = 0
     }
 
     private val cues = mapOf(
-        "corte" to Cue(listOf("corte0", "corte1"), 0.50f, 45),
-        "corte2" to Cue(listOf("corte1", "corte2"), 0.50f, 45),
-        "corte3" to Cue(listOf("corte3"), 0.62f, 60),
+        "corte" to Cue(listOf("ataque1.mp3", "ataque2.mp3"), 0.85f, 45, 0.03f, alternate = true),
+        "corte2" to Cue(listOf("ataque2.mp3", "ataque1.mp3"), 0.85f, 45, 0.03f, alternate = true),
+        "corte3" to Cue(listOf("poder.mp3"), 0.95f, 120, 0.02f),
         "pesado" to Cue(listOf("pesado"), 0.70f, 80),
         "acerto" to Cue(listOf("acerto0", "acerto1", "acerto2"), 0.62f, 38, 0.10f),
         "forte" to Cue(listOf("forte0", "forte1"), 0.85f, 70),
         "pancada" to Cue(listOf("pancada"), 0.80f, 120),
-        "raio" to Cue(listOf("raio"), 0.60f, 120),
-        "trovao" to Cue(listOf("trovao"), 0.90f, 300, 0.03f),
+        "raio" to Cue(listOf("poder.mp3"), 0.90f, 200, 0.02f),
+        "trovao" to Cue(listOf("poder.mp3"), 1.0f, 300, 0.02f),
         "final" to Cue(listOf("final"), 0.90f, 400, 0f),
         "cinza" to Cue(listOf("cinza"), 0.50f, 90),
         "aparo" to Cue(listOf("aparo"), 0.90f, 100, 0.03f),
@@ -49,7 +51,7 @@ class CombatSounds(context: Context) {
 
     private val ids: Map<String, Int> = cues.values.flatMap { it.files }.distinct().mapNotNull { file ->
         // A sound that fails to load only stays silent; the fight goes on
-        runCatching { context.assets.openFd("sons/$file.wav").use { pool.load(it, 1) } }.getOrNull()?.let { file to it }
+        runCatching { context.assets.openFd(if (file.contains('.')) "sons/$file" else "sons/$file.wav").use { pool.load(it, 1) } }.getOrNull()?.let { file to it }
     }.toMap()
 
     fun play(name: String) {
@@ -57,10 +59,28 @@ class CombatSounds(context: Context) {
         val now = SystemClock.uptimeMillis()
         if (now - cue.lastMs < cue.gapMs) return
         cue.lastMs = now
-        val id = ids[cue.files[Random.nextInt(cue.files.size)]] ?: return
+        val file = if (cue.alternate) cue.files[cue.next++ % cue.files.size]
+            else cue.files[Random.nextInt(cue.files.size)]
+        val id = ids[file] ?: return
         val rate = 1f + (Random.nextFloat() * 2f - 1f) * cue.spread
         pool.play(id, cue.volume, cue.volume, 1, 0, rate)
     }
 
-    fun release() = pool.release()
+    // Chuva ambiente do video de Johnny, em loop baixo enquanto a tela chuvosa vive.
+    // Sem o arquivo ainda, fica silencioso; o jogo segue normal.
+    private val chuva: MediaPlayer? = runCatching {
+        MediaPlayer().apply {
+            context.assets.openFd("sons/chuva.mp3").use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            isLooping = true
+            setVolume(0.28f, 0.28f)
+            setOnPreparedListener { it.start() }
+            prepareAsync()
+        }
+    }.getOrNull()
+
+    fun release() {
+        runCatching { chuva?.stop() }
+        chuva?.release()
+        pool.release()
+    }
 }
