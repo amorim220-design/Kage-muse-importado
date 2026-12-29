@@ -309,7 +309,7 @@ fun KageArenaScreen(
                 val ciclo = 2.6f + 0.37f * (s % 5)
                 val t = ((relogio / ciclo) + s * 0.618f) % 1f
                 val pick = kotlin.math.sin(s * 12.9898f) * 43758.547f
-                val baseX = (pick - kotlin.math.floor(pick))
+                val baseX = (pick - kotlin.math.floor(pick)).toFloat()
                 val x = size.width * baseX + size.height * 0.03f * kotlin.math.sin(relogio * 1.6f + s * 2.3f) * t
                 val y = size.height * 0.78f - size.height * 0.34f * t
                 val alpha = (kotlin.math.sin(t * 3.1416f) * 0.85f).coerceIn(0f, 1f)
