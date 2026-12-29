@@ -118,21 +118,26 @@ class KageAssetStore(
             fun s(name: String) = decodeAsset(context, "sprites/$name").also { drawings[name.removeSuffix(".png")] = it }
             // Formatos: 1 = V01 folhas separadas 512x432; 2 = antigo 260x210;
             // 3 = V03 eletrico (video) 640x360: idle 6, run 11, jump 6, dash 8,
-            // atk1 9, atk2 10, atk3 8, parry 7, sem stance (usa idle[0]).
+            // atk1 9, atk2 10, atk3 8, parry 7, sem stance (usa idle[0]);
+            // 4 = V01 do video aprovado 416x552 (v01video/): idle 6, run 12
+            // (corrida de verdade), dash 6, jump 6, atk1/2/3 6 cada, sem parry
+            // proprio (reusa preparo do atk1) e sem stance (usa idle[0]).
             fun frames(prefixo: String, formato: Int): KageFrames {
                 fun f(nome: String) = decodeAsset(context, "sprites/$prefixo$nome")
                 fun antiga(nome: String) = f(nome).also { if (prefixo.isEmpty()) drawings[nome.removeSuffix(".png")] = it }
-                val idle = (0 until when (formato) { 1 -> 8; 3 -> 6; else -> 4 }).map { f("kage_idle_$it.png") }
+                val idle = (0 until when (formato) { 1 -> 8; 3, 4 -> 6; else -> 4 }).map { f("kage_idle_$it.png") }
+                val atk1 = (0 until when (formato) { 1 -> 11; 4 -> 6; 3 -> 9; else -> 4 }).map { f("kage_atk1_$it.png") }
                 return KageFrames(
                     idle = idle,
-                    run = (0 until when (formato) { 1 -> 12; 3 -> 11; else -> 8 }).map { f("kage_run_$it.png") },
-                    jump = (0..5).map { if (formato == 3) f("kage_jump_$it.png") else antiga("kage_jump_$it.png") },
-                    atk1 = (0 until when (formato) { 1 -> 11; 3 -> 9; else -> 4 }).map { f("kage_atk1_$it.png") },
-                    atk2 = (0 until when (formato) { 1 -> 11; 3 -> 10; else -> 4 }).map { f("kage_atk2_$it.png") },
-                    atk3 = (0 until when (formato) { 1 -> 12; 3 -> 8; else -> 4 }).map { f("kage_atk3_$it.png") },
-                    parry = (0 until if (formato == 3) 7 else 3).map { if (formato == 3) f("kage_parry_$it.png") else antiga("kage_parry_$it.png") },
-                    dash = (0 until when (formato) { 1 -> 9; 3 -> 8; else -> 2 }).map { f("kage_dash_$it.png") },
-                    stance = if (formato == 3) idle[0] else antiga("kage_stance.png")
+                    run = (0 until when (formato) { 1, 4 -> 12; 3 -> 11; else -> 8 }).map { f("kage_run_$it.png") },
+                    jump = (0..5).map { if (formato == 3 || formato == 4) f("kage_jump_$it.png") else antiga("kage_jump_$it.png") },
+                    atk1 = atk1,
+                    atk2 = (0 until when (formato) { 1 -> 11; 4 -> 6; 3 -> 10; else -> 4 }).map { f("kage_atk2_$it.png") },
+                    atk3 = (0 until when (formato) { 1 -> 12; 3 -> 8; 4 -> 6; else -> 4 }).map { f("kage_atk3_$it.png") },
+                    parry = if (formato == 4) listOf(atk1[0], atk1[1], atk1[0])
+                        else (0 until if (formato == 3) 7 else 3).map { if (formato == 3) f("kage_parry_$it.png") else antiga("kage_parry_$it.png") },
+                    dash = (0 until when (formato) { 1 -> 9; 3 -> 8; 4 -> 6; else -> 2 }).map { f("kage_dash_$it.png") },
+                    stance = if (formato == 3 || formato == 4) idle[0] else antiga("kage_stance.png")
                 )
             }
             fun framesOpcionais(prefixo: String, formato: Int): KageFrames? = try {
@@ -140,7 +145,9 @@ class KageAssetStore(
             } catch (e: Exception) {
                 null
             }
-            val framesV01 = frames("", formato = 1)
+            // V01 do video quando os binarios subirem; ate la, V01 atual sem quebrar
+            val framesV01Video = framesOpcionais("v01video/", formato = 4)
+            val framesV01 = framesV01Video ?: frames("", formato = 1)
             val framesV02 = framesOpcionais("v02/", formato = 2)
             val framesV03 = framesOpcionais("v03/", formato = 3)
             val capaMenu = try {
@@ -234,12 +241,23 @@ class KageAssetStore(
                     shrine = c("lanterna_pedra"), scroll = c("registro"), grass = c("capim")
                 ),
                 shapes = BodyShapes.read(context.assets.open("sprites/medidas.txt").use { it.reader().readText() }, drawings).also { shapes ->
-                    // Celula nova do V01: 512x432, pivo nos pes em (227, 418), topo ~122
-                    val formaNova = BodyShape(512, 432, 418f, 122f,
-                        FloatArray(BodyShapes.BANDS) { 227f }, FloatArray(BodyShapes.BANDS) { 50f }, pivotX = 227f)
-                    for (lista in listOf(framesV01.idle, framesV01.run, framesV01.dash,
-                        framesV01.atk1, framesV01.atk2, framesV01.atk3)) {
-                        for (img in lista) shapes.register(img, formaNova)
+                    if (framesV01Video != null) {
+                        // Celula do video V01: 416x552, idle bbox x19..379 y25..539,
+                        // pes ~539, centro ~200, personagem ~514px
+                        val formaVideo = BodyShape(416, 552, 539f, 25f,
+                            FloatArray(BodyShapes.BANDS) { 200f }, FloatArray(BodyShapes.BANDS) { 80f }, pivotX = 200f)
+                        for (lista in listOf(framesV01.idle, framesV01.run, framesV01.jump, framesV01.dash,
+                            framesV01.atk1, framesV01.atk2, framesV01.atk3, framesV01.parry)) {
+                            for (img in lista) shapes.register(img, formaVideo)
+                        }
+                    } else {
+                        // Celula nova do V01: 512x432, pivo nos pes em (227, 418), topo ~122
+                        val formaNova = BodyShape(512, 432, 418f, 122f,
+                            FloatArray(BodyShapes.BANDS) { 227f }, FloatArray(BodyShapes.BANDS) { 50f }, pivotX = 227f)
+                        for (lista in listOf(framesV01.idle, framesV01.run, framesV01.dash,
+                            framesV01.atk1, framesV01.atk2, framesV01.atk3)) {
+                            for (img in lista) shapes.register(img, formaNova)
+                        }
                     }
                     // Celula eletrica do V03: 640x360, medido no idle: topo 24, pes 347,
                     // centro do corpo ~272 (bbox 156..389), altura do personagem ~323

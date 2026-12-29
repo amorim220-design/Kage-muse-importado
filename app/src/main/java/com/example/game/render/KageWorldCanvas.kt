@@ -465,7 +465,7 @@ private fun DrawScope.drawKage(
         if (p.flipTimer > 0f) {
             // Turns over once in the air after bouncing off an enemy
             val t = 1f - p.flipTimer / SwordCombatController.FLIP_SEC
-            pose.set(assets.kageAtk3[6], 48f + 312f * t * (2f - t), spin = true)
+            pose.set(assets.kageAtk3.quadroProporcional(6), 48f + 312f * t * (2f - t), spin = true)
         } else pose.set(selectKageSprite(p, assets))
     }
     val body = Bodies.kage(engine)
@@ -582,13 +582,8 @@ private fun selectKageSprite(p: PlayerState, assets: KageAssetStore): ImageBitma
     return when (p.action) {
         // V01 novo: nunca a stance antiga (serrilhado branco) apos o golpe; idle novo sempre.
         KageAction.IDLE -> assets.kageIdle[((p.animTimer * 8f).toInt()) % assets.kageIdle.size]
-        // Folha nova de "run" e caminhada: em velocidade baixa ela serve; na maxima,
-        // o ciclo de dash novo (inclinado) le como corrida de verdade.
-        KageAction.RUN -> if (kotlin.math.abs(p.vx) >= GameConstants.RUN_SPEED * 0.72f) {
-            assets.kageDash[((p.animTimer * 14f).toInt()) % assets.kageDash.size]
-        } else {
-            assets.kageRun[((p.animTimer * 14f).toInt()) % assets.kageRun.size]
-        }
+        // V01 do video: folha de corrida de verdade a ~14fps em qualquer velocidade
+        KageAction.RUN -> assets.kageRun[((p.animTimer * 14f).toInt()) % assets.kageRun.size]
         KageAction.JUMP_RISE -> if (p.vy > 7.0f) assets.kageJump[1] else assets.kageJump[2]
         KageAction.JUMP_APEX -> assets.kageJump[3]
         KageAction.JUMP_FALL -> assets.kageJump[4]

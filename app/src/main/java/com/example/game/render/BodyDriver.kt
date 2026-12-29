@@ -64,8 +64,13 @@ internal fun BodyMotion.driveKage(p: PlayerState, pose: KagePose, assets: KageAs
     val dt = tick(now)
     val was = tag as KageAction?
     val dir = if (p.facingRight) 1f else -1f
-    // Personagem em pe: ~174px no canvas antigo 260x210, ~296px na celula nova 512x432 do V01
-    val unit = GameConstants.KAGE_HEIGHT / if (pose.sprite.width >= 512) 296f else 174f
+    // Personagem em pe: ~174px no canvas antigo 260x210, ~296px na celula 512x432,
+    // ~514px na celula do video V01 416x552 (bbox idle y25..539)
+    val unit = GameConstants.KAGE_HEIGHT / when {
+        pose.sprite.width in 400..511 -> 514f
+        pose.sprite.width >= 512 -> 296f
+        else -> 174f
+    }
     val sword = SwordMoves.of(p.action)
 
     if (p.action != was) {

@@ -191,10 +191,8 @@ fun KageArenaScreen(
             when {
                 // V03 eletrico: folha de corrida propria, fps proporcional a intensidade
                 versao == 3 -> frames.run[((relogio * (8f + 8f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
-                // V01: folha de run e caminhada; empurrado ate o fim, ciclo de dash le como corrida
-                versao == 1 && intensidade >= 0.72f ->
-                    frames.dash[((relogio * 14).toInt() % frames.dash.size + frames.dash.size) % frames.dash.size]
-                versao == 1 -> frames.run[((relogio * (6f + 6f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
+                // V01 do video: folha de corrida de verdade, fps proporcional ate ~14
+                versao == 1 -> frames.run[((relogio * (7f + 7f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
                 else -> frames.run[((relogio * (6f + 6f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
             }
         }
@@ -217,17 +215,20 @@ fun KageArenaScreen(
         val alturaJogador = altura * 0.46f
         // Geometria por formato, mesma altura do personagem e mesma linha dos pes:
         // antigo 260x210 (personagem 174px), V01 512x432 (296px, pivo 227,418),
+        // V01 video 416x552 (personagem ~514px, pivo 200,539),
         // V03 eletrico 640x360 (personagem ~323px, pivo medido 272,347)
         val eletrico = frameJogador.width >= 640
-        val novo = !eletrico && frameJogador.width >= 512
+        val video = !eletrico && frameJogador.width in 400..511
+        val novo = !eletrico && !video && frameJogador.width >= 512
         val alturaImagem = when {
             eletrico -> alturaJogador * (360f / 323f) / (210f / 174f)
+            video -> alturaJogador * (552f / 514f) / (210f / 174f)
             novo -> alturaJogador * (432f / 296f) / (210f / 174f)
             else -> alturaJogador
         }
         val larguraJogador = alturaImagem * (frameJogador.width.toFloat() / frameJogador.height.toFloat())
-        val pivoX = when { eletrico -> 272f / 640f; novo -> 227f / 512f; else -> 0.5f }
-        val pivoY = when { eletrico -> 347f / 360f; novo -> 418f / 432f; else -> 202f / 210f }
+        val pivoX = when { eletrico -> 272f / 640f; video -> 200f / 416f; novo -> 227f / 512f; else -> 0.5f }
+        val pivoY = when { eletrico -> 347f / 360f; video -> 539f / 552f; novo -> 418f / 432f; else -> 202f / 210f }
         val alturaInimigo = altura * 0.52f
         val larguraInimigo = alturaInimigo * (360f / 340f)
 
