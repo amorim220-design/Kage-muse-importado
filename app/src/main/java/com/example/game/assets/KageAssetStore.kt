@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.example.game.render.BodyShape
 import com.example.game.render.BodyShapes
@@ -27,7 +28,12 @@ class KageFrames(
     val atk3: List<ImageBitmap>,
     val parry: List<ImageBitmap>,
     val dash: List<ImageBitmap>,
-    val stance: ImageBitmap
+    val stance: ImageBitmap,
+    // Animacoes novas do padrao refinado (vazias nos formatos antigos)
+    val walk: List<ImageBitmap> = emptyList(),
+    val heal: List<ImageBitmap> = emptyList(),
+    val hurt: List<ImageBitmap> = emptyList(),
+    val dead: List<ImageBitmap> = emptyList()
 )
 
 class KageAssetStore(
@@ -145,11 +151,83 @@ class KageAssetStore(
             } catch (e: Exception) {
                 null
             }
+            // Padrao refinado aprovado por Johnny (29/12/2026): atlas WebP por
+            // animacao em sprites/refinado/, celula 640x400, personagem com
+            // 300px de altura e pes ancorados no fundo da celula (escala unica
+            // por animacao: nao aumenta nem diminui entre quadros).
+            val atlasRefinado = mapOf(
+            "v1_idle" to (12 to 5),
+            "v1_run" to (54 to 10),
+            "v1_jump" to (6 to 4),
+            "v1_atk1" to (18 to 6),
+            "v1_atk2" to (30 to 7),
+            "v1_atk3" to (24 to 7),
+            "v1_parry" to (12 to 5),
+            "v1_dash" to (24 to 7),
+            "v1_heal" to (12 to 5),
+            "v1_hurt" to (12 to 5),
+            "v1_dead" to (12 to 5),
+            "v2_idle" to (9 to 4),
+            "v2_walk" to (27 to 7),
+            "v2_run" to (24 to 7),
+            "v2_jump" to (6 to 4),
+            "v2_atk1" to (16 to 6),
+            "v2_atk2" to (16 to 6),
+            "v2_atk3" to (16 to 6),
+            "v2_parry" to (24 to 7),
+            "v2_dash" to (12 to 5),
+            "v2_heal" to (12 to 5),
+            "v2_hurt" to (12 to 5),
+            "v2_dead" to (12 to 5),
+            "v3_idle" to (12 to 5),
+            "v3_walk" to (18 to 6),
+            "v3_run" to (21 to 6),
+            "v3_jump" to (6 to 4),
+            "v3_atk1" to (24 to 7),
+            "v3_atk2" to (30 to 7),
+            "v3_atk3" to (12 to 5),
+            "v3_parry" to (24 to 7),
+            "v3_dash" to (12 to 5),
+            "v3_heal" to (12 to 5),
+            "v3_hurt" to (12 to 5),
+            "v3_dead" to (12 to 5),
+            )
+            fun framesRefinados(versao: String): KageFrames? = try {
+                fun anim(nome: String): List<ImageBitmap> {
+                    val (quadros, cols) = atlasRefinado.getValue(versao + "_" + nome)
+                    val folha = decodeAsset(context, "sprites/refinado/" + versao + "_" + nome + ".webp")
+                    val bmp = folha.asAndroidBitmap()
+                    (0 until quadros).map { i ->
+                        Bitmap.createBitmap(bmp, (i % cols) * 640, (i / cols) * 400, 640, 400).asImageBitmap()
+                    }
+                }
+                val idle = anim("idle")
+                KageFrames(
+                    idle = idle,
+                    run = anim("run"),
+                    jump = anim("jump"),
+                    atk1 = anim("atk1"),
+                    atk2 = anim("atk2"),
+                    atk3 = anim("atk3"),
+                    parry = anim("parry"),
+                    dash = anim("dash"),
+                    stance = idle[0],
+                    walk = if (atlasRefinado.containsKey(versao + "_walk")) anim("walk") else emptyList(),
+                    heal = anim("heal"),
+                    hurt = anim("hurt"),
+                    dead = anim("dead")
+                )
+            } catch (e: Exception) {
+                null
+            }
+            val refinadoV01 = framesRefinados("v1")
+            val refinadoV02 = framesRefinados("v2")
+            val refinadoV03 = framesRefinados("v3")
             // V01 do video quando os binarios subirem; ate la, V01 atual sem quebrar
-            val framesV01Video = framesOpcionais("v01video/", formato = 4)
-            val framesV01 = framesV01Video ?: frames("", formato = 1)
-            val framesV02 = framesOpcionais("v02/", formato = 2)
-            val framesV03 = framesOpcionais("v03/", formato = 3)
+            val framesV01Video = if (refinadoV01 == null) framesOpcionais("v01video/", formato = 4) else null
+            val framesV01 = refinadoV01 ?: framesV01Video ?: frames("", formato = 1)
+            val framesV02 = refinadoV02 ?: framesOpcionais("v02/", formato = 2)
+            val framesV03 = refinadoV03 ?: framesOpcionais("v03/", formato = 3)
             val capaMenu = try {
                 decodeAsset(context, "menu/capa_kage.jpg")
             } catch (e: Exception) {
@@ -241,6 +319,15 @@ class KageAssetStore(
                     shrine = c("lanterna_pedra"), scroll = c("registro"), grass = c("capim")
                 ),
                 shapes = BodyShapes.read(context.assets.open("sprites/medidas.txt").use { it.reader().readText() }, drawings).also { shapes ->
+                    // Celula refinada 640x400: personagem 300px, pes no fundo (400), centro 320
+                    val formaRefinada = BodyShape(640, 400, 400f, 100f,
+                        FloatArray(BodyShapes.BANDS) { 320f }, FloatArray(BodyShapes.BANDS) { 80f }, pivotX = 320f)
+                    for (fr in listOfNotNull(refinadoV01, refinadoV02, refinadoV03)) {
+                        for (lista in listOf(fr.idle, fr.walk, fr.run, fr.jump, fr.dash,
+                            fr.atk1, fr.atk2, fr.atk3, fr.parry, fr.heal, fr.hurt, fr.dead)) {
+                            for (img in lista) shapes.register(img, formaRefinada)
+                        }
+                    }
                     if (framesV01Video != null) {
                         // Celula do video V01: 416x552, idle bbox x19..379 y25..539,
                         // pes ~539, centro ~200, personagem ~514px

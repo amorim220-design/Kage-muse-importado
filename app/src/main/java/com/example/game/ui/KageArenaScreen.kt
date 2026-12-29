@@ -173,6 +173,8 @@ fun KageArenaScreen(
     }
 
     val frameJogador = when {
+        acao == "cura" && frames.heal.isNotEmpty() -> frames.heal[
+            ((1.5f - acaoTempo) / 1.5f * frames.heal.size).toInt().coerceIn(0, frames.heal.size - 1)]
         acao == "atk" -> {
             val lista = when (golpe) {
                 2 -> frames.atk2
@@ -189,14 +191,17 @@ fun KageArenaScreen(
         eixoAnalogico != 0f -> {
             val intensidade = abs(eixoAnalogico)
             when {
-                // V03 eletrico: folha de corrida propria, fps proporcional a intensidade
+                // Padrao refinado: caminhada devagar, corrida a 24fps empurrando ate o fim
+                frames.walk.isNotEmpty() && intensidade < 0.68f ->
+                    frames.walk[((relogio * 18f).toInt() % frames.walk.size + frames.walk.size) % frames.walk.size]
+                frames.run.size > 14 ->
+                    frames.run[((relogio * 24f).toInt() % frames.run.size + frames.run.size) % frames.run.size]
                 versao == 3 -> frames.run[((relogio * (8f + 8f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
-                // V01 do video: folha de corrida de verdade, fps proporcional ate ~14
                 versao == 1 -> frames.run[((relogio * (7f + 7f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
                 else -> frames.run[((relogio * (6f + 6f * intensidade)).toInt() % frames.run.size + frames.run.size) % frames.run.size]
             }
         }
-        else -> frames.idle[((relogio * when (versao) { 3 -> 12; 1 -> 8; else -> 3 }).toInt() % frames.idle.size + frames.idle.size) % frames.idle.size]
+        else -> frames.idle[((relogio * 12f).toInt() % frames.idle.size + frames.idle.size) % frames.idle.size]
     }
     val frameInimigo = when {
         vidaInimigo <= 0f -> assets.b01Dead
@@ -217,18 +222,20 @@ fun KageArenaScreen(
         // antigo 260x210 (personagem 174px), V01 512x432 (296px, pivo 227,418),
         // V01 video 416x552 (personagem ~514px, pivo 200,539),
         // V03 eletrico 640x360 (personagem ~323px, pivo medido 272,347)
-        val eletrico = frameJogador.width >= 640
-        val video = !eletrico && frameJogador.width in 400..511
-        val novo = !eletrico && !video && frameJogador.width >= 512
+        val refinado = frameJogador.width == 640 && frameJogador.height == 400
+        val eletrico = !refinado && frameJogador.width >= 640
+        val video = !eletrico && !refinado && frameJogador.width in 400..511
+        val novo = !eletrico && !refinado && !video && frameJogador.width >= 512
         val alturaImagem = when {
+            refinado -> alturaJogador * (400f / 300f) / (210f / 174f)
             eletrico -> alturaJogador * (360f / 323f) / (210f / 174f)
             video -> alturaJogador * (552f / 514f) / (210f / 174f)
             novo -> alturaJogador * (432f / 296f) / (210f / 174f)
             else -> alturaJogador
         }
         val larguraJogador = alturaImagem * (frameJogador.width.toFloat() / frameJogador.height.toFloat())
-        val pivoX = when { eletrico -> 272f / 640f; video -> 200f / 416f; novo -> 227f / 512f; else -> 0.5f }
-        val pivoY = when { eletrico -> 347f / 360f; video -> 539f / 552f; novo -> 418f / 432f; else -> 202f / 210f }
+        val pivoX = when { refinado -> 0.5f; eletrico -> 272f / 640f; video -> 200f / 416f; novo -> 227f / 512f; else -> 0.5f }
+        val pivoY = when { refinado -> 1f; eletrico -> 347f / 360f; video -> 539f / 552f; novo -> 418f / 432f; else -> 202f / 210f }
         val alturaInimigo = altura * 0.52f
         val larguraInimigo = alturaInimigo * (360f / 340f)
 
@@ -295,6 +302,23 @@ fun KageArenaScreen(
                 .size(width = larguraInimigo, height = alturaInimigo)
                 .graphicsLayer { scaleX = if (ex > px) -1f else 1f }
         )
+
+        // Faiscas ambientes subindo do chao (pedido de Johnny, 29/12/2026)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            for (s in 0 until 26) {
+                val ciclo = 2.6f + 0.37f * (s % 5)
+                val t = ((relogio / ciclo) + s * 0.618f) % 1f
+                val pick = kotlin.math.sin(s * 12.9898f) * 43758.547f
+                val baseX = (pick - kotlin.math.floor(pick))
+                val x = size.width * baseX + size.height * 0.03f * kotlin.math.sin(relogio * 1.6f + s * 2.3f) * t
+                val y = size.height * 0.78f - size.height * 0.34f * t
+                val alpha = (kotlin.math.sin(t * 3.1416f) * 0.85f).coerceIn(0f, 1f)
+                val cor = if (s % 3 == 0) Color(0xFF7FE8FF) else Color(0xFFFFC46B)
+                val r = size.height * (0.0035f + 0.003f * (s % 3))
+                drawCircle(cor.copy(alpha = alpha * 0.28f), r * 2.6f, Offset(x, y), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+                drawCircle(cor.copy(alpha = alpha), r, Offset(x, y), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+            }
+        }
 
         // Segundo arco de corte (V02, duas espadas) e arco do rodopio (V03)
         if (acao == "atk" && versao > 1) {
@@ -466,6 +490,10 @@ fun KageArenaScreen(
                     sons.play(if (versao == 1) "acerto" else "forte")
                     ex = min(0.95f, max(0.05f, ex + if (olhandoDireita) 0.015f else -0.015f))
                 }
+            }
+            BotaoToque("CURA", "arena_cura") {
+                iniciarAcao("cura", 1.5f)
+                vidaJogador = min(1f, vidaJogador + 0.25f)
             }
             BotaoToque("PARRY", "arena_parry") {
                 iniciarAcao("parry", if (versao == 2) 0.65f else 0.5f)

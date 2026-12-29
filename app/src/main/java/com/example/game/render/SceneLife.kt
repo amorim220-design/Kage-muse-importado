@@ -233,6 +233,31 @@ internal object SceneLife {
         }
     }
 
+    /**
+     * Faiscas ambientes subindo do chao (pedido de Johnny, 29/12/2026):
+     * pontinhos luminosos ambar/ciano nascendo perto do chao, subindo
+     * devagar com leve balanco e apagando no topo. Quantidade moderada
+     * (26) e tudo por formula do relogio, sem estado nem alocacao por frame.
+     */
+    fun sparks(scope: DrawScope, camX: Float, ppu: Float, time: Float, toScreenX: (Float) -> Float, toScreenY: (Float) -> Float) = with(scope) {
+        val span = size.width / ppu + 3f
+        for (s in 0 until 26) {
+            val ciclo = 2.6f + 0.37f * (s % 5)
+            val t = ((time / ciclo) + s * 0.618f) % 1f
+            val pick = sin(s * 12.9898f) * 43758.547f
+            val base = camX + ((pick - floor(pick)) - 0.5f) * (span - 2f)
+            val wx = base + 0.16f * sin(time * 1.6f + s * 2.3f) * t
+            val wy = GameConstants.groundElevationAt(base) + 0.06f + 1.55f * t
+            val x = toScreenX(wx)
+            val y = toScreenY(wy)
+            val alpha = (sin(t * 3.1416f) * 0.85f).coerceIn(0f, 1f)
+            val cor = if (s % 3 == 0) SPARK_CYAN else SPARK_AMBER
+            val r = (0.016f + 0.014f * (s % 3)) * ppu
+            drawCircle(cor.copy(alpha = alpha * 0.28f), r * 2.6f, Offset(x, y), blendMode = BlendMode.Plus)
+            drawCircle(cor.copy(alpha = alpha), r, Offset(x, y), blendMode = BlendMode.Plus)
+        }
+    }
+
     /** The checkpoint: an old stone lantern that wakes up with a blue flame when Kage goes by. */
     fun shrine(scope: DrawScope, art: SceneSheets, vfx: CombatSheets, x: Float, y: Float, ppu: Float, time: Float, on: Boolean, litAt: Float) = with(scope) {
         val h = 2.28f * ppu
@@ -321,6 +346,8 @@ internal object SceneLife {
     private const val SHRINE_FOOT = 270f / 301f               // and where the stone meets the ground
     private val DARK = lightTint(Color.Black)
     private val EMBER = Color(0xFFFF9A3C)
+    private val SPARK_AMBER = Color(0xFFFFC46B)
+    private val SPARK_CYAN = Color(0xFF7FE8FF)
     private val BLUE_EMBER = Color(0xFF7FD8FF)
     private val LEAF = Color(0xB0202A26)
     private val LEAF_DRY = Color(0xB04A3A26)

@@ -177,6 +177,7 @@ fun KageWorldCanvas(
         // World Props: R01 Registro Scroll, Z04 Checkpoint Shrine, Boss Arena Barriers
         drawWorldProps(engine, assets, ::toScreenX, ::toScreenY, ppu)
         SceneLife.air(this, camX, ppu, engine.worldTime, ::toScreenX, ::toScreenY)
+        SceneLife.sparks(this, camX, ppu, engine.worldTime, ::toScreenX, ::toScreenY)
 
         drawFxFlashes(fx, assets.vfx, behind = true, ::toScreenX, ::toScreenY, ppu)
 
@@ -536,16 +537,21 @@ private fun DrawScope.drawKagePose(pose: KagePose, sx: Float, feetY: Float, ppu:
     // Canvas antigo 260x210 (personagem ~174px, pes a 8px do fundo) ou celula nova do V01
     // 512x432 (personagem ~296px, pivo nos pes em 227,418): mesmo tamanho e linha dos pes
     val sprite = pose.sprite
+    val refinado = sprite.width == 640
     val novo = sprite.width >= 512
-    val spriteWorldH = GameConstants.KAGE_HEIGHT * if (novo) (432f / 296f) else (210f / 174f)
+    val spriteWorldH = GameConstants.KAGE_HEIGHT * when {
+        refinado -> 400f / 300f
+        novo -> 432f / 296f
+        else -> 210f / 174f
+    }
     val drawH = (spriteWorldH * ppu).toInt()
     val drawW = (spriteWorldH * (sprite.width.toFloat() / sprite.height.toFloat()) * ppu).toInt()
     val dir = if (facingRight) 1f else -1f
     val cx = sx + dir * pose.shift * ppu
     val cy = feetY - pose.lift * ppu
-    val pivoX = if (!novo) 0.5f else if (facingRight != pose.mirror) 227f / 512f else 1f - 227f / 512f
+    val pivoX = if (refinado || !novo) 0.5f else if (facingRight != pose.mirror) 227f / 512f else 1f - 227f / 512f
     val left = (cx - drawW * pivoX).toInt()
-    val top = (cy - drawH * if (novo) (418f / 432f) else (202f / 210f)).toInt()
+    val top = (cy - drawH * when { refinado -> 1f; novo -> 418f / 432f; else -> 202f / 210f }).toInt()
     val right = facingRight != pose.mirror
     if (pose.lean == 0f) {
         drawSpriteOriented(sprite, left, top, drawW, drawH, right, alpha, tint)
@@ -561,7 +567,7 @@ private fun DrawScope.drawKagePose(pose: KagePose, sx: Float, feetY: Float, ppu:
 /** Fading electric copies left behind by the strongest cuts. */
 private fun DrawScope.drawGhosts(fx: CombatFx, assets: KageAssetStore, toScreenX: (Float) -> Float, toScreenY: (Float) -> Float, ppu: Float) {
     for (g in fx.ghosts) {
-        if (!ghostPose.setAttack(g.action, g.moveTime, assets)) ghostPose.set(if (g.action == KageAction.DASH) assets.kageDash[4] else assets.kageIdle[0])
+        if (!ghostPose.setAttack(g.action, g.moveTime, assets)) ghostPose.set(if (g.action == KageAction.DASH) assets.kageDash[4.coerceAtMost(assets.kageDash.size - 1)] else assets.kageIdle[0])
         drawKagePose(ghostPose, toScreenX(g.x), toScreenY(g.y), ppu, g.right, 0.45f * (1f - g.age / g.duration), GHOST_TINT)
     }
 }
@@ -581,9 +587,9 @@ private const val HIT_TINT = 0x55FFFFFF
 private fun selectKageSprite(p: PlayerState, assets: KageAssetStore): ImageBitmap {
     return when (p.action) {
         // V01 novo: nunca a stance antiga (serrilhado branco) apos o golpe; idle novo sempre.
-        KageAction.IDLE -> assets.kageIdle[((p.animTimer * 8f).toInt()) % assets.kageIdle.size]
+        KageAction.IDLE -> assets.kageIdle[((p.animTimer * 12f).toInt()) % assets.kageIdle.size]
         // V01 do video: folha de corrida de verdade a ~14fps em qualquer velocidade
-        KageAction.RUN -> assets.kageRun[((p.animTimer * 14f).toInt()) % assets.kageRun.size]
+        KageAction.RUN -> assets.kageRun[((p.animTimer * 24f).toInt()) % assets.kageRun.size]
         KageAction.JUMP_RISE -> if (p.vy > 7.0f) assets.kageJump[1] else assets.kageJump[2]
         KageAction.JUMP_APEX -> assets.kageJump[3]
         KageAction.JUMP_FALL -> assets.kageJump[4]
@@ -601,9 +607,15 @@ private fun selectKageSprite(p: PlayerState, assets: KageAssetStore): ImageBitma
             if (elapsed < 0.05f) assets.kageParry[0] else assets.kageParry[1]
         }
         KageAction.PARRY_DEFLECT -> assets.kageParry[2]
-        KageAction.HEAL -> assets.kageJump[0]
-        KageAction.HURT -> assets.kageParry[0]
-        KageAction.DEAD -> assets.kageJump[5]
+        KageAction.HEAL -> if (assets.kageFramesV01.heal.isNotEmpty())
+            assets.kageFramesV01.heal[((p.animTimer * 8f).toInt()) % assets.kageFramesV01.heal.size]
+            else assets.kageJump[0]
+        KageAction.HURT -> if (assets.kageFramesV01.hurt.isNotEmpty())
+            assets.kageFramesV01.hurt[((p.animTimer * 10f).toInt()) % assets.kageFramesV01.hurt.size]
+            else assets.kageParry[0]
+        KageAction.DEAD -> if (assets.kageFramesV01.dead.isNotEmpty())
+            assets.kageFramesV01.dead[((p.animTimer * 6f).toInt()).coerceAtMost(assets.kageFramesV01.dead.size - 1)]
+            else assets.kageJump[5]
         else -> assets.kageIdle[0]          // sword moves have their own poses
     }
 }

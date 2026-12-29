@@ -46,9 +46,9 @@ fun KagePose.setAttack(action: KageAction, t: Float, a: KageAssetStore): Boolean
     when (action) {
         // Sequencias do V01 (video: 6 quadros; folhas: 11/11/12) remapeadas
         // aos tempos do golpe: preparo ate o hit, impacto ate o cancelamento, resto na recuperacao
-        KageAction.ATTACK_1 -> set(a.kageAtk1[quadroGolpe(t, 0.05f, 0.12f, 0.26f, if (a.kageAtk1.size <= 6) 2 else 4, if (a.kageAtk1.size <= 6) 4 else 7, a.kageAtk1.size)], if (t < 0.05f) -5f else 4f, if (t < 0.05f) 0f else 0.10f * drive)
-        KageAction.ATTACK_2 -> set(a.kageAtk2[quadroGolpe(t, 0.05f, 0.12f, 0.26f, if (a.kageAtk2.size <= 6) 2 else 4, if (a.kageAtk2.size <= 6) 4 else 7, a.kageAtk2.size)], if (t < 0.05f) 4f else 2f, if (t < 0.05f) 0f else 0.12f * drive)
-        KageAction.ATTACK_3 -> set(a.kageAtk3[quadroGolpe(t, 0.05f, 0.13f, 0.32f, if (a.kageAtk3.size <= 6) 2 else 5, if (a.kageAtk3.size <= 6) 4 else 8, a.kageAtk3.size)], if (t < 0.05f) -6f else 6f, if (t < 0.05f) 0f else 0.12f)
+        KageAction.ATTACK_1 -> set(a.kageAtk1[quadroGolpe(t, 0.05f, 0.12f, 0.26f, (a.kageAtk1.size * 4 / 11).coerceAtLeast(1), (a.kageAtk1.size * 7 / 11).coerceAtLeast(2), a.kageAtk1.size)], if (t < 0.05f) -5f else 4f, if (t < 0.05f) 0f else 0.10f * drive)
+        KageAction.ATTACK_2 -> set(a.kageAtk2[quadroGolpe(t, 0.05f, 0.12f, 0.26f, (a.kageAtk2.size * 4 / 11).coerceAtLeast(1), (a.kageAtk2.size * 7 / 11).coerceAtLeast(2), a.kageAtk2.size)], if (t < 0.05f) 4f else 2f, if (t < 0.05f) 0f else 0.12f * drive)
+        KageAction.ATTACK_3 -> set(a.kageAtk3[quadroGolpe(t, 0.05f, 0.13f, 0.32f, (a.kageAtk3.size * 5 / 12).coerceAtLeast(1), (a.kageAtk3.size * 8 / 12).coerceAtLeast(2), a.kageAtk3.size)], if (t < 0.05f) -6f else 6f, if (t < 0.05f) 0f else 0.12f)
         KageAction.ATTACK_4 -> {
             val hit = move!!.hits.count { t >= it - 0.012f }
             when (hit) {

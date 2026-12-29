@@ -68,9 +68,16 @@ class CombatSounds(context: Context) {
 
     // Chuva ambiente do video de Johnny, em loop baixo enquanto a tela chuvosa vive.
     // Sem o arquivo ainda, fica silencioso; o jogo segue normal.
+    // Loop longo sem emenda (30s, volume constante): o loop curto antigo
+    // picotava a cada 1,8s. Sem o arquivo novo ainda, usa o antigo.
     private val chuva: MediaPlayer? = runCatching {
         MediaPlayer().apply {
-            context.assets.openFd("sons/chuva.mp3").use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            val arquivo = try {
+                context.assets.openFd("sons/chuva-constante.mp3")
+            } catch (e: Exception) {
+                context.assets.openFd("sons/chuva.mp3")
+            }
+            arquivo.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             isLooping = true
             setVolume(0.28f, 0.28f)
             setOnPreparedListener { it.start() }
